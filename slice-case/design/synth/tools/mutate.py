@@ -40,6 +40,14 @@ MUTS = [
     (C, 'usb port back to a wide window', 'for (p = usb_ports) usb_port(p);', 'for (p = usb_ports) usb_port([p[0], p[1], p[2] + 8, p[3], p[4], p[5]]);', 'usb-port-side'),
     (C, 'usb port top 2 low', 'for (p = usb_ports) usb_port(p);', 'for (p = usb_ports) usb_port([p[0], p[1], p[2], p[3], p[4] - 2, p[5]]);', 'usb-plug'),
     (C, 'usb port 1.5 taller', 'for (p = usb_ports) usb_port(p);', 'for (p = usb_ports) usb_port([p[0], p[1], p[2], p[3], p[4] + 1.5, p[5]]);', 'usb-port-top'),
+    # case: status window (G2)
+    (C, 'status window removed', '    status_window();\n}', '}', 'status-light-path'),
+    (C, 'status window off the LED', 'status_E = board_E[0] + status_x;', 'status_E = board_E[0] + status_x + 3;', 'status-light-path'),
+    (C, 'status window 4 wider (a vent)', 'status_w = 3.5;', 'status_w = 7.5;', 'status-window-wall'),
+    (C, 'rib on the inner wall across the status window', 'if (part == "assembly") { tray(); ',
+     'if (part == "assembly") { tray(); box([status_E - 3, status_E + 3], [case_A[0] + wall - eps, case_A[0] + wall + 0.6], [rim_N + 1, roof_in - 1]); ', 'status-light-path'),
+    (C, 'part covering the status window outside', 'if (part == "assembly") { tray(); ',
+     'if (part == "assembly") { tray(); box([status_E - 3, status_E + 3], [case_A[0] - 1.2, case_A[0] - 0.02], [status_N[0] - 1, status_N[1] + 1]); ', 'status-light-path'),
     # case: front towers and grooves
     (C, 'towers onto the board', 'tower_gap = 0.3;', 'tower_gap = -0.3;', 'probe-board'),
     (C, 'towers stop short of the roof', 'linear_extrude(roof_in - board_top_N + 1) difference() {', 'linear_extrude(roof_in - board_top_N - 1.5) difference() {', 'tower@'),
