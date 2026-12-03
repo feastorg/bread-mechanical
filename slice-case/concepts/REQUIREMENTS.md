@@ -51,7 +51,7 @@ slices, fixed at source), or read pin names from the schematic net labels.
 | # | Requirement | Source |
 |---|---|---|
 | G1 | It looks like a finished product: rounded plan corners, chamfered outer edges, ears that read as part of the case, and a visible, intentional parting line. | User feedback on the current case |
-| G2 | Every form choice is justified by looks, handling or strength. No vents or light pipes. | User |
+| G2 | Every form choice is justified by looks, handling or strength. No vents or light pipes. The one opening allowed beyond the ports and the front is a single status-indicator window per tray, 3.5 × 2.2 in the −A wall at the template status LED, sized to that LED and open to it, with nothing in it. | User; indicator window, User 2026-12-02 |
 | G3 | The USB port is sized for the plug, not the worst case, at each board's real Nano position. The height depends on how the Nano is mounted, which is still being measured. | User |
 
 ## How the concepts will be judged
