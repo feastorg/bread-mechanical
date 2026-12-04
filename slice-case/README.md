@@ -56,7 +56,9 @@ file in `resolved/`. From `design/backplane/`, the backplane checks are the
 targets in `spec.py`, and `bash mutate.sh <scratch dir>` is its mutation sweep.
 
 Known failures: Slice_DCMT (a 1.85 board, below the envelope) and
-Slice_TEMP_NUCL_L4L (board probe). In the sweep, Slice_IAQM's LED, the far
+Slice_TEMP_NUCL_L4L (board probe). Slice_ACAR_S2L's board probe is a false
+alarm: the probe takes a rotated part's bounding box, and the Atlas carrier's
+real outline clears the corner tower by 4 mm. In the sweep, Slice_IAQM's LED, the far
 corner of Slice_AOEM, and the far corner and panel size of Slice_THMX and
 Slice_TEMP_NUCL_L4L. Each is
 a board that differs from its format. Slice_AOEM, Slice_THMX and

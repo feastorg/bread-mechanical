@@ -1,0 +1,9 @@
+# Stand-in for Slice_ACAR_S2L slice.yaml (only the enclosure block). Board frame: x from the bus edge,
+# y from the bottom edge, z above the top copper (negative = under the board). Not written to the repo.
+hardware:
+  enclosure:
+    modifiers:
+      # The probe's SMA plug stays inside the case; its coax leaves through this notch (Slice_ACAR_S2L README,
+      # "Probe plug and the front panel": A -35.45..-29.95, top N 9.0).
+      panel_notches:
+        - {y: [14.55, 20.05], top: 10.27}
