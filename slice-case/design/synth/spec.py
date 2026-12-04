@@ -54,6 +54,9 @@ WALL, BOARD_CLEAR, R_FAR, FAS_T, BROW = 2.0, 0.3, 5.3, 2.0, 1.5   # case.scad / 
 FRONT_INSET, PAN_GAP, BUMP = 11.1, 0.2, 0.7         # case.scad front_inset, pan_gap, bump
 FAS_N0 = 6.0                                        # panel.scad fas_N0: the wire slot's top
 STROKE_MIN = 0.8                                    # REQUIREMENTS.md L4
+# Status window (REQUIREMENTS.md G2): case.scad status_x, status_w, status_z (change detectors), and the template
+# status LED's emitting face, 0.60 in from the -A board edge (side-emitting WS2812B-4020, decision 2026-12-02)
+STATUS_X, STATUS_W, STATUS_Z, LED_FACE = 50.5, 3.5, (0.27, 2.47), 0.6
 INSERT_TOP = BOARD_TOP + 1.0                        # case.scad spigot_recess
 SPIGOT_TOP = BOARD_TOP + 0.4                        # case.scad spigot_above
 BACKEND = os.environ.get('CASE_BACKEND', 'Manifold') or None
@@ -175,6 +178,18 @@ def assembly(name, board_t=None):
                       shell=0.1, id=f"usb-port-side{k}@{u['ref']}")
         s.keep_in(region.box(min=(u['E'] - PLUG_W / 2, wa[0], BOARD_TOP + PLUG_Z[1] + 0.8), max=(u['E'] + PLUG_W / 2, wa[1], ROOF_IN - 0.2)),
                   shell=0.1, id=f"usb-port-top@{u['ref']}")
+    # G2: the light path from the status LED's face out through the -A wall stays clear, and the window is
+    # LED-sized, not a vent: wall material 0.5..1.0 beyond it on both sides, above and below
+    se, sn = p['board_E'][0] + STATUS_X, (BOARD_TOP + STATUS_Z[0], BOARD_TOP + STATUS_Z[1])
+    s.keep_out(region.box(min=(se - STATUS_W / 2 + 0.05, a0 - 1.0, sn[0] + 0.05),
+                          max=(se + STATUS_W / 2 - 0.05, p['board_A'][0] + LED_FACE, sn[1] - 0.05)),
+               shell=0.5, id='status-light-path')
+    wa = (a0 + 0.05, a0 + WALL - 0.3)
+    for k, (el, eh, nl, nh) in enumerate(((-STATUS_W / 2 - 1.0, -STATUS_W / 2 - 0.5, sn[0], sn[1]),
+                                          (STATUS_W / 2 + 0.5, STATUS_W / 2 + 1.0, sn[0], sn[1]),
+                                          (-STATUS_W / 2, STATUS_W / 2, sn[1] + 0.5, sn[1] + 1.0),
+                                          (-STATUS_W / 2, STATUS_W / 2, sn[0] - 1.0, sn[0] - 0.5))):
+        s.keep_in(region.box(min=(se + el, wa[0], nl), max=(se + eh, wa[1], nh)), shell=0.1, id=f'status-window-wall{k}')
     return s
 
 

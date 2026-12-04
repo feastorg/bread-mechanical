@@ -85,6 +85,12 @@ open_clear = 0.3;              // opening edge = far boss face (boss_d / 2) + 0.
 tower_gap = 0.3;               // towers stop this far above the board top
 fas_t = 2.0;                   // fascia thickness along E
 pan_gap = 0.2;                 // sliding clearance per side, V tongue in groove (print/1-coupons slide coupon)
+// status window: the one indicator window in the -A wall (REQUIREMENTS.md G2), at the template status LED, a
+// side-emitting WS2812B-4020 on F.Cu with its emitting face 0.60 in from the -A edge, at the same place on every
+// S and L template (decision 2026-12-02). Board frame as formats.yaml: x from the bus edge, z above the top copper.
+status_x = 50.5;               // LED centre
+status_w = 3.5;                // window along E
+status_z = [0.27, 2.47];       // window along N: 2.2 tall
 
 // ---- modifiers (slot frame after resolve; default none) --------------------------------------
 floor_reliefs = [];   // [[E0, E1, A0, A1, depth]]  depth < 0 = through window
@@ -118,6 +124,8 @@ mid_E = (board_E[0] + board_E[1]) / 2;
 far_holes = [for (h = holes) if (h[0] > mid_E) h];
 open_E0 = board_E[1] - front_inset;
 open_A = [min([for (h = far_holes) h[1]]) + boss_d / 2 + open_clear, max([for (h = far_holes) h[1]]) - boss_d / 2 - open_clear];
+status_E = board_E[0] + status_x;                                         // board_E[0] is the bus edge
+status_N = [board_top_N + status_z[0], board_top_N + status_z[1]];
 
 module box(E, A, N) translate([E[0], A[0], N[0]]) cube([E[1] - E[0], A[1] - A[0], N[1] - N[0]]);
 // box with its bed face (N max if top, else N min) chamfered bed_chamfer x 45 deg on the E/A edges
@@ -206,6 +214,8 @@ module groove(s) {
 module usb_port(p) let(a0 = p[0] == "-A" ? case_A[0] - 1 : case_A[1] - wall - 1)
     translate([0, a0, 0]) rotate([-90, 0, 0]) linear_extrude(wall + 2)
         translate([p[1], -(p[3] + p[4]) / 2]) offset(r = p[5], $fn = 24) square([p[2] - 2 * p[5], p[4] - p[3] - 2 * p[5]], center = true);
+// roof-down, its lid-side edge prints as a 3.5 bridge across the wall
+module status_window() box([status_E - status_w / 2, status_E + status_w / 2], [case_A[0] - 1, case_A[0] + wall + 1], status_N);
 
 // USB plug (separate part, -A ports): a cover on the outer wall face plus two snap arms through the port at its
 // E edges, clear of a Nano receptacle that sits inside the port (nano-b: its face is 0.17 in from the outer face)
@@ -273,6 +283,7 @@ module tray() difference() {
     for (w = roof_windows) box([w[0], w[1]], [w[2], w[3]], [roof_in - 1, case_N[1] + 1]);
     for (n = edge_notches) notch(n);
     for (p = usb_ports) usb_port(p);
+    status_window();
 }
 
 module notch(n) {
