@@ -7,7 +7,8 @@ One home per fact:
   slot-interface-v1.1.json     interface numbers (frame, envelope, seat, window, towers, ear)
   formats.yaml                 board-frame format rows, stopgap format inference, named exceptions
   <slice>/slice.yaml           format declaration (hardware.mounting.pattern), pcb.thickness
-  modifiers/<slice>.yaml       stand-in for slice.yaml hardware.enclosure.modifiers (same shape)
+  modifiers/<slice>.yaml       stand-in for slice.yaml hardware.enclosure.modifiers (same shape); panel_notches are
+                               cable exits through the front panel, for a plug that stays inside the case
   legends/<slice>.yaml         front-panel legend names (MOCK stand-in; the legend source is undecided)
   <slice>/hardware/BREAD_Slice.kicad_pcb   checks only: probe, hole fit, thickness; never the case
 """
@@ -110,7 +111,7 @@ def resolve(name):
     mpath = os.path.join(HERE, 'modifiers', name + '.yaml')
     if os.path.exists(mpath):   # stand-in file has the slice.yaml shape
         mods = yaml.safe_load(open(mpath))['hardware']['enclosure']['modifiers'] or {}
-    unknown = set(mods) - {'wall_notches', 'floor_reliefs', 'roof_windows'}
+    unknown = set(mods) - {'wall_notches', 'floor_reliefs', 'roof_windows', 'panel_notches'}
     if unknown:
         sys.exit(f'{name}: unknown modifier keys {sorted(unknown)}')
     side = {'bottom': '-A', 'top': '+A', 'far': 'far'}
@@ -175,6 +176,15 @@ def resolve(name):
         'pb_crt_bot': [fp['E'] + fp['A'] for fp in geom['fps'] if fp['side'] == 'B' and not skip(fp)],
     }
     panel = panel_data(name, geom, params, f)
+    # cable exits the board declares: y along the front edge, top above the top copper, open into the wire slot.
+    # y stays in the opening (case.scad open_A: hole inset + boss_d / 2 + open_clear); top is above the slot
+    # (panel.scad fas_N0) and under the roof (case.scad roof_in).
+    edge = i + 4.8
+    for c in mods.get('panel_notches', []):
+        ok = isinstance(c, dict) and set(c) == {'y', 'top'} and len(c['y']) == 2
+        if not (ok and edge <= c['y'][0] < c['y'][1] <= Y - edge and 7.27 < c['top'] <= 21.57):
+            sys.exit(f"{name}: panel_notches entry {c}: needs y: [low, high] within {edge}..{Y - edge} and top: 7.27..21.57")
+        panel['panel_notches'].append([*map(A, c['y']), N(c['top'])])
     fit = []
     for (e, a) in holes:
         near = min(board_holes, key=lambda h: (h['E'] - e) ** 2 + (h['A'] - a) ** 2) if board_holes else None
