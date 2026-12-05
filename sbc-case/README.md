@@ -15,9 +15,9 @@ in `../scadman.toml` and used unmodified. This folder adds two things:
 - **An extrusion mount.** A plate under the case and its ears. Two M5 screws into T-nuts hold it on the extrusion, which runs
   across the board's short side, under the middle of the hole pattern.
 
-Status (2026-11): designed and checked for the Pi 4B, 3A+ and Zero 2 W. The Pi 4B case was printed and fitted
-to a real board: everything fit except the bottom standoffs, which stood too tall and printed poorly (fixed
-since, below). The 3A+ and Zero 2 W are not printed yet; SBC Model Framework marks all three boards "yellow,
+Status (2026-12): designed and checked for the Pi 4B, 3A+ and Zero 2 W. The Pi 4B case was printed and fitted
+to a real board. Its first bottom's standoffs stood too tall and printed poorly; the reprinted bottom, with the
+standoffs below, fits and works. The 3A+ and Zero 2 W are not printed yet; SBC Model Framework marks all three boards "yellow,
 unverified", so each first print is a fit test (`print/README.md`).
 
 ## What is here
@@ -97,7 +97,8 @@ What is checked, per board:
   about 0.4 below the floor. SBC Model Framework models the boards 1.0 thick (`pcb_z`), and Case Builder stops
   the pillars under that. The Pi 4B's board measures 1.4; the four `bottom_*_adjust` values drop the pillars
   0.6, leaving 1.6 for it: 0.2 of allowance, chosen at the bench. The 3A+ and Zero 2 W get the same drop,
-  unmeasured.
+  unmeasured. The 1.0 is reported upstream (hominoids/SBC_Model_Framework#28); a pin bump that brings in 1.4
+  means changing the four adjusts to -0.2.
 - **A member between the GPIO window and the vents.** Case Builder's vent slots ran into the window, which
   left each vent bar held at one end only, a 2 mm comb tooth with its tip free at the window. A 3 mm roof
   strip (`sc_member_w`) now closes the slots short of the window, so each bar is held at both ends.
@@ -145,4 +146,4 @@ What is checked, per board:
   unverified for all three boards. It models the board as 1.0 mm thick; the bottom standoffs leave 1.6, a 1.4 mm
   board measured on the 4B only plus 0.2.
 - M2.5 insert hole: 3.7 mm is a starting value from an unofficial source; the coupon decides it.
-- Print fit on the 3A+ and Zero 2 W, and the 4B's reprinted bottom.
+- Print fit on the 3A+ and Zero 2 W.
