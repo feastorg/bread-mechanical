@@ -80,15 +80,24 @@ def template(
     usb_ports = []
     acc = (CASE_FORMATS.get("mcu_access") or {}).get(form_factor)
     if acc:
-        mcu = f["cores"][form_factor]["parts"]["mcu"]
+        core_parts = (f.get("cores") or {}).get(form_factor)
+        if not core_parts:
+            raise ValueError(f"{pattern} has no {form_factor!r} core in the format table")
+        mcu = core_parts["parts"]["mcu"]
+        if mcu.get("side", "F") != "F":
+            raise ValueError(
+                f"{pattern} {form_factor}: the MCU is on side {mcu['side']}; the case has no port for that"
+            )
         x, _, rot = mcu["at"]
         t = math.radians(rot)
         lx, ly = NANO_USB_LOCAL[0], -NANO_USB_LOCAL[1]  # to the board frame, y up
         ux = x + lx * math.cos(t) - ly * math.sin(t)
-        dx, dy = round(math.sin(t), 6), round(-math.cos(t), 6)  # plug axis, local +y (down) rotated
-        wall = {(0.0, -1.0): "-A", (0.0, 1.0): "+A"}.get((dx + 0.0, dy + 0.0))
-        if wall is None:
-            raise ValueError(f"{pattern} {form_factor}: MCU USB faces neither long wall ({dx}, {dy})")
+        dx, dy = math.sin(t), -math.cos(t)  # plug axis, local +y (down) rotated
+        # a long wall within the format's rotation tolerance (core tolerance rot, default 0.1 deg)
+        tol = math.sin(math.radians(core_parts.get("tolerance", {}).get("rot", 0.1)))
+        if abs(dx) > tol + 1e-12:
+            raise ValueError(f"{pattern} {form_factor}: MCU USB faces neither long wall (rot {rot})")
+        wall = "-A" if dy < 0 else "+A"
         e = E(ux)
         step = acc["e_round"]
         usb_ports.append(

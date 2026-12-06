@@ -4,6 +4,8 @@ that compose its parts. Port of case.scad's part = "..." targets."""
 
 from pathlib import Path
 
+import manifold3d as m3
+import numpy as np
 import yaml
 from build123d import Compound, Part, Pos
 
@@ -25,10 +27,30 @@ def _union(shapes):
     return out
 
 
+def _mesh(shape):
+    """The shape as a Manifold mesh. tessellate() gives each face its own vertices: weld them first."""
+    verts, tris = shape.tessellate(0.01, 0.1)
+    xyz = np.round(np.array([(v.X, v.Y, v.Z) for v in verts]), 9)
+    welded, index = np.unique(xyz, axis=0, return_inverse=True)
+    faces = index.reshape(-1)[np.asarray(tris)]
+    m = m3.Manifold(m3.Mesh(vert_properties=welded.astype(np.float32), tri_verts=faces.astype(np.uint32)))
+    if m.status() != m3.Error.NoError:
+        raise RuntimeError(f"could not cross-check on a mesh: {m.status()}")
+    return m
+
+
 def _cut(a, b):
-    """a & b, as a Part even when empty."""
-    r = a & b  # None when a Shape (not a Part) meets nothing
-    return r if r is not None and r.volume > 0 else Part()
+    """a & b, as a Part even when empty.
+
+    OCCT's intersection returns None both for no overlap and for a boolean that failed, and an empty probe must
+    not pass on a failure: an empty OCCT result is confirmed on the two shapes' meshes (Manifold)."""
+    r = a & b
+    if r is not None and r.volume > 0:
+        return r
+    overlap = (_mesh(a) ^ _mesh(b)).volume()
+    if overlap > 1e-3:
+        raise RuntimeError(f"OCCT found no intersection, but the meshes overlap by {overlap:.4f} mm3")
+    return Part()
 
 
 def tray(pattern="slice-S-v0", form_factor="nano", board_t=1.6):
@@ -41,6 +63,10 @@ def lid(pattern="slice-S-v0", form_factor="nano", board_t=1.6):
 
 def panel(pattern="slice-S-v0", form_factor="nano", board_t=1.6):
     return case.panel(_p(pattern, form_factor, board_t))
+
+
+def usb_plugs(pattern="slice-S-v0", form_factor="nano", board_t=1.6):
+    return case.usb_plugs(_p(pattern, form_factor, board_t))
 
 
 def assembly(pattern="slice-S-v0", form_factor="nano", board_t=1.6):
@@ -110,3 +136,26 @@ def probe_panel_locate(pattern="slice-S-v0", form_factor="nano", board_t=1.6, dA
 def probe_detent(pattern="slice-S-v0", form_factor="nano", board_t=1.6, pull=3.0):
     p = _p(pattern, form_factor, board_t)
     return _cut(case.tray(p) & case.panel(p, out=pull), case.box((0, 200), (0, 200), (-50, 50)))
+
+
+def probe_plug_tray(pattern="slice-S-v0", form_factor="nano", board_t=1.6):
+    """The plug seated 0.02 off the outer face does not enter the tray."""
+    p = _p(pattern, form_factor, board_t)
+    return _cut(case.tray(p), Pos(0, -0.02, 0) * case.usb_plugs(p))
+
+
+def probe_plug_pulled(pattern="slice-S-v0", form_factor="nano", board_t=1.6):
+    """Pulled 0.3 out: the overlap with the tray that reaches 0.1 past the port's E edges (the hooks)."""
+    p = _p(pattern, form_factor, board_t)
+    t = case.tray(p)
+    out = []
+    for port in p.usb_ports:
+        e, w = port[1], port[2]
+        outside = case.box((-200, 200), (-200, 200), (-50, 50)) - case.box(
+            (e - w / 2 - 0.1, e + w / 2 + 0.1), (-200, 200), (-50, 50)
+        )
+        hit = _cut(t, Pos(0, -0.3, 0) * case.usb_plug(p, port))
+        if hit.volume > 0:
+            out.append(_cut(hit, outside))
+    out = [q for q in out if q.volume > 0]
+    return _union(out) if out else Part()

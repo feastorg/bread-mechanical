@@ -264,7 +264,8 @@ def _assembly(bt, tag=""):
 
 
 def s_assembly():
-    return _assembly(1.6)
+    """A board off the nominal 1.6: the lid follows its underside (1.67, the S template's board file)."""
+    return _assembly(1.67)
 
 
 def s_assembly_nominal():
@@ -346,4 +347,23 @@ def s_probe_detent():
     """Pulled 3.0, the +A bump presses into the groove wall: the finger deflection that holds the panel shut."""
     pr = Part("s-probe-detent", _src("probe_detent", pull=3.0))
     pr.envelope(min=(0.3, 0.45, 0.3), max=(5.0, 0.85, 2.0), id="bump-interference")
+    return pr
+
+
+def s_usb_plug():
+    pr = Part("s-usb-plug", _src("usb_plugs"))
+    pr.watertight()
+    pr.solid_count(1)
+    return pr
+
+
+def s_probe_plug_tray():
+    """The plug seated (0.02 off the outer face) does not enter the tray: arms clear the port, hooks behind the wall."""
+    return _empty("s-probe-plug-tray", "probe_plug_tray")
+
+
+def s_probe_plug_pulled():
+    """Pulled 0.3 out, both hooks meet the inner wall face more than 0.1 past the port edge: the plug is retained."""
+    pr = Part("s-probe-plug-pulled", _src("probe_plug_pulled"))
+    pr.envelope(min=(10.0, 0.05, 5.0), id="both-hooks-catch")
     return pr

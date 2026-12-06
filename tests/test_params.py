@@ -48,3 +48,33 @@ def test_usb_facing_no_long_wall_is_refused():
     f["formats"]["slice-S-v0"]["cores"]["nano"]["parts"]["mcu"]["at"][2] = 90
     with pytest.raises(ValueError, match="neither long wall"):
         template(f, "slice-S-v0", "nano")
+
+
+def test_rotation_within_the_format_tolerance():
+    f = copy.deepcopy(FORMATS)
+    mcu = f["formats"]["slice-S-v0"]["cores"]["nano"]["parts"]["mcu"]
+    mcu["at"][2] = 0.05  # inside the core's rot tolerance 0.1
+    # the receptacle swings 41.91 x sin 0.05 deg = 0.037 along E: 36.766, port step 0.1
+    assert template(f, "slice-S-v0", "nano").usb_ports[0][:2] == ["-A", 36.8]
+    mcu["at"][2] = 0.2
+    with pytest.raises(ValueError, match="neither long wall"):
+        template(f, "slice-S-v0", "nano")
+
+
+def test_turned_round_faces_the_other_wall():
+    f = copy.deepcopy(FORMATS)
+    f["formats"]["slice-S-v0"]["cores"]["nano"]["parts"]["mcu"]["at"][2] = 180
+    # the receptacle now 7.62 the other way from the footprint origin: 9.1 + 20.01 - 7.62
+    assert template(f, "slice-S-v0", "nano").usb_ports[0][:2] == ["+A", 21.5]
+
+
+def test_back_side_mcu_is_refused():
+    f = copy.deepcopy(FORMATS)
+    f["formats"]["slice-S-v0"]["cores"]["nano"]["parts"]["mcu"]["side"] = "B"
+    with pytest.raises(ValueError, match="side B"):
+        template(f, "slice-S-v0", "nano")
+
+
+def test_missing_core_is_refused():
+    with pytest.raises(ValueError, match="no 'nano' core"):
+        template(FORMATS, "slice-L-v0", "nano")

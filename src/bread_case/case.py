@@ -84,6 +84,14 @@ BUMP = 0.7
 BUMP_AX = (1.0, 1.0, 0.45)
 FAS_N0 = 6.0  # fascia lower edge between the towers: the wire slot below
 BROW = (1.5, 1.0)  # pull ridge: +E projection, N height
+# USB plug (separate part, -A ports): a cover on the outer wall face plus two snap arms through the port at its E
+# edges, clear of a Nano receptacle that sits inside the port
+PLUG_GAP = 0.15  # arm to port edge
+PLUG_FL = 1.2  # cover thickness
+PLUG_MARGIN = 1.5  # cover past the port edge
+ARM_T = 0.7  # snap arm thickness along E; flexes toward the port centre
+ARM_H = 6.0  # snap arm length along N
+PLUG_LIP = 0.4  # hook: overlaps the inner wall face by PLUG_LIP - PLUG_GAP
 
 
 @dataclass
@@ -370,9 +378,58 @@ def panel(p: Params, out=0.0, with_bump=True):
     return Pos(out, 0, 0) * b
 
 
+def usb_plug(p: Params, port):
+    """The plug for one -A port, seated: its cover against the tray's outer face."""
+    c = Case(p)
+    side, e, w, n0, n1, r = port
+    if side != "-A":
+        raise ValueError(f"USB plug: only -A ports have one, not {side}")
+    n = (n0 + n1) / 2
+    a0, a1 = c.case_A[0], c.case_A[0] + WALL
+
+    def cover2d(o):
+        grow = PLUG_MARGIN + o
+        return RectangleRounded(w + 2 * grow, n1 - n0 + 2 * grow, r + grow)
+
+    def at_A(a):
+        return Plane(origin=(e, a, n), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
+
+    # cover, bed-edge chamfer on its outer face
+    plug = loft([at_A(a0 - PLUG_FL) * cover2d(-BED_CHAMFER), at_A(a0 - PLUG_FL + BED_CHAMFER) * cover2d(0)], ruled=True)
+    plug += extrude(at_A(a0 - PLUG_FL + BED_CHAMFER) * cover2d(0), PLUG_FL - BED_CHAMFER, dir=(0, 1, 0))
+    for s in (-1, 1):
+        eo = e + s * (w / 2 - PLUG_GAP)
+        ei = eo - s * ARM_T
+        plug += box((min(eo, ei), max(eo, ei)), (a0 - EPS, a1 + 0.2 + PLUG_LIP), (n - ARM_H / 2, n + ARM_H / 2))
+        hook = Polygon(
+            (eo - s * 0.1, a1 + 0.05),
+            (eo + s * PLUG_LIP, a1 + 0.05),
+            (eo + s * PLUG_LIP, a1 + 0.2),
+            (eo - s * 0.1, a1 + 0.2 + PLUG_LIP),
+            align=None,
+        )  # square catch, 45 deg lead-in
+        plug += extrude(Plane.XY.offset(n - ARM_H / 2) * hook, ARM_H, dir=(0, 0, 1))
+    return plug
+
+
+def usb_plugs(p: Params):
+    """Every -A port's plug (a template has one), or None."""
+    plugs = [usb_plug(p, port) for port in p.usb_ports if port[0] == "-A"]
+    if not plugs:
+        return None
+    out = plugs[0]
+    for q in plugs[1:]:
+        out += q
+    return out
+
+
 def build(p: Params):
     """The case parts for p, in the slot frame."""
-    return {"tray": tray(p), "lid": lid(p), "panel": panel(p)}
+    parts = {"tray": tray(p), "lid": lid(p), "panel": panel(p)}
+    plugs = usb_plugs(p)
+    if plugs is not None:
+        parts["usb_plug"] = plugs
+    return parts
 
 
-__all__ = ["Case", "build", "lid", "panel", "tray"]
+__all__ = ["Case", "build", "lid", "panel", "tray", "usb_plug", "usb_plugs"]

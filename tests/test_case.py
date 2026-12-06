@@ -15,7 +15,7 @@ FORMATS = yaml.safe_load((Path(__file__).parent / "data" / "bread-infra-v1.5.1-f
 @pytest.mark.parametrize("board_t", [1.4, 1.6, 1.8])
 def test_parts_are_closed_solids(board_t):
     parts = case.build(template(FORMATS, "slice-S-v0", "nano", board_t=board_t))
-    assert set(parts) == {"tray", "lid", "panel"}
+    assert set(parts) == {"tray", "lid", "panel", "usb_plug"}
     for name, s in parts.items():
         assert s.is_valid, name
         assert s.is_manifold, name

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR CERN-OHL-S-2.0
 """partspec contract for the backplane part (backplane.scad) and its loose stand feet.
 
-Interface values come from design/synth/slot-interface-v1.1.json and are passed as -D. The clash check uses
+Interface values come from src/bread_case/slot-interface-v1.1.json and are passed as -D. The clash check uses
 backplane.scad's file defaults (OpenSCAD `use` takes no -D), so every clash target first checks those against the JSON.
 World: x = u, y = A, z = E. Prints on its E = 0 face."""
 import json
