@@ -77,8 +77,7 @@ An excepted one changes the case, measured from the board file:
 
 The resolver says why a board gets no case. Today: Slice_STEP, Slice_STPC and
 Slice_FPSG (no format); Slice_IOCT (J1 in a corner tower); Slice_PRTO_SMT_S2L
-and Slice_PRTO_THT_S2L (pad arrays in the bus window); Slice_ACAR_L2L (SW2 in
-the bus window).
+(a pad array in the bus window).
 
 To regenerate `resolved/` after a slice changes, clone the Slice_* repos and
 bread-infra side by side, with bread-infra's tags fetched, and run
