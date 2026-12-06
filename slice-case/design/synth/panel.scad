@@ -2,7 +2,7 @@
 // Front panel: the one per-slice printed part (REQUIREMENTS.md L2). Included by case.scad, so every number is
 // case.scad's; the per-slice data comes in by -D from tools/resolve.py:
 //   panel_notches  an open-bottom fascia notch for each part that leaves the far face (from the board file), and for
-//                  each cable exit the slice declares (modifiers/<slice>.yaml panel_notches)
+//                  each cable exit the slice declares (slice.yaml hardware.enclosure.modifiers.panel_notches)
 //   panel_name / panel_headers / panel_labels  names from legends/<slice>.yaml (MOCK), A positions from the pads
 // Parts: roof strip (the roof over the terminals) with a V tongue on each edge that slides in the tower grooves;
 // a spring finger on each edge, cut free by a slot and printed flat, whose bump clicks into the groove notch;
