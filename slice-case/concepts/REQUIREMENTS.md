@@ -7,7 +7,7 @@ Status: draft, 2026-10-11. Nothing gets designed until this is agreed.
 - The case is general: tray (THT side) + lid (SMT side), one default per board
   format, data-driven, with per-slice modifiers only where a board really differs.
   Nothing slice-specific is moulded into the tray or lid.
-- Slot interface v1.1 (`design/synth/slot-interface-v1.1.json`):
+- Slot interface v1.1 (`src/bread_case/slot-interface-v1.1.json`):
   - case thickness 29.6 inside the slot envelope;
   - ears at the bus edge, seat face and holes fixed;
   - bus window and tongue.

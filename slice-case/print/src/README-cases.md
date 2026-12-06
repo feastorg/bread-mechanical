@@ -37,7 +37,7 @@ group is the set of slices that resolve to identical tray parameters.
   bosses tied to their wall corners.
 - USB: a 13.35 x 18.4 port (R1.5 corners) centred on the board's own Nano
   USB, in place of the 26.4 x 21.8 window. Its height covers a soldered and a
-  socketed Nano (`formats.yaml` `mcu_access.nano`).
+  socketed Nano (`src/bread_case/case-formats.yaml` `mcu_access.nano`).
 - USB plug (`case.scad` `usb_plug`): a 1.2 cover, 1.5 past the port edge, on
   the outer wall face, held by two snap arms (0.7 x 6) through the port at its E
   edges, 0.15 from the edge. Each hook catches the inner wall face by 0.25

@@ -12,7 +12,7 @@ from partspec import Part, openscad, region
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SYNTH = os.path.join(HERE, '..', 'synth')
-IFACE = json.load(open(os.path.join(SYNTH, 'slot-interface-v1.1.json')))
+IFACE = json.load(open(os.path.join(HERE, '..', '..', '..', 'src', 'bread_case', 'slot-interface-v1.1.json')))
 BACKEND = os.environ.get('CASE_BACKEND', 'Manifold') or None
 SEAT = IFACE['seat']['seat_E']
 AL = IFACE['alignment']

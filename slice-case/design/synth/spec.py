@@ -24,7 +24,7 @@ from partspec.refs import iso_metric_thread
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 M3 = iso_metric_thread.coarse(3)
-IFACE = json.load(open(os.path.join(HERE, 'slot-interface-v1.1.json')))
+IFACE = json.load(open(os.path.join(HERE, '..', '..', '..', 'src', 'bread_case', 'slot-interface-v1.1.json')))
 THICK_MAX = IFACE['case_max_thickness_N']
 ENV_N = IFACE['slot_envelope_N']
 SEAT = IFACE['seat']['seat_E']

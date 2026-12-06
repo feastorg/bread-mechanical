@@ -4,10 +4,10 @@
 Usage: python3 -I tools/resolve.py <Slice_name> [...]   (writes resolved/<slice>.json)
 
 One home per fact:
-  slot-interface-v1.1.json     interface numbers (frame, envelope, seat, window, towers, ear)
+  src/bread_case/slot-interface-v1.1.json  interface numbers (frame, envelope, seat, window, towers, ear)
   bread-infra (BREAD_INFRA_REF) the board formats (spec/slice/formats.yaml) and the format check
                                (scripts/validate_board.py), read at a pinned tag
-  formats.yaml                 what only the case owns per format: tower ids, MCU USB access
+  src/bread_case/case-formats.yaml         what only the case owns per format: tower ids, MCU USB access
   <slice>/slice.yaml           format declaration (hardware.mounting.pattern), pcb.thickness
   modifiers/<slice>.yaml       stand-in for slice.yaml hardware.enclosure.modifiers (same shape)
   legends/<slice>.yaml         front-panel legend names (MOCK stand-in; the legend source is undecided)
@@ -20,8 +20,9 @@ import yaml
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # the folder holding the Slice_* clones; default: the folder that holds this repository
 REPOS = os.environ.get('BREADS_REPOS') or os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
-IFACE = json.load(open(os.path.join(HERE, 'slot-interface-v1.1.json')))
-TABLE = yaml.safe_load(open(os.path.join(HERE, 'formats.yaml')))
+DATA = os.path.join(HERE, '..', '..', '..', 'src', 'bread_case')   # the case library's data, one home
+IFACE = json.load(open(os.path.join(DATA, 'slot-interface-v1.1.json')))
+TABLE = yaml.safe_load(open(os.path.join(DATA, 'case-formats.yaml')))
 
 # The board formats and the format check come from bread-infra, at a pinned tag, as slices pin its workflows: one
 # judge of where a board differs from its template. BREAD_INFRA points at a clone (default: beside the slices).
@@ -225,7 +226,7 @@ def resolve(name):
         'outline_ok': all(abs(a - b) <= 0.3 for a, b in zip(geom['outline_E'] + geom['outline_A'],
                                                               params['board_E'] + params['board_A'])),
         'hole_fit': fit, 'max_hole_offset': max(99 if h['offset'] is None else h['offset'] for h in fit) if fit else None,
-        'mcu': {'form_factor': ff, 'port': acc and f'formats.yaml mcu_access.{ff}'},
+        'mcu': {'form_factor': ff, 'port': acc and f'case-formats.yaml mcu_access.{ff}'},
         'legend': panel['source'],
         'modifiers_source': 'modifiers/' + name + '.yaml' if os.path.exists(mpath) else 'slice.yaml',
     }
