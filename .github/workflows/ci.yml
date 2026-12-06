@@ -1,0 +1,30 @@
+name: Check
+
+# Pull requests only: with "require branches to be up to date" on, a run on push to main re-proves the PR run on
+# an identical tree.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install just
+        uses: extractions/setup-just@v2
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Setup
+        run: just setup
+
+      - name: Check (fmt + lint)
+        run: just check
+
+      - name: Test
+        run: just test
