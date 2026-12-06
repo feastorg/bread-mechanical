@@ -5,13 +5,16 @@ Usage: python3 -I tools/resolve.py <Slice_name> [...]   (writes resolved/<slice>
 
 One home per fact:
   slot-interface-v1.1.json     interface numbers (frame, envelope, seat, window, towers, ear)
-  formats.yaml                 board-frame format rows, stopgap format inference, named exceptions
+  bread-infra (BREAD_INFRA_REF) the board formats (spec/slice/formats.yaml) and the format check
+                               (scripts/validate_board.py), read at a pinned tag
+  formats.yaml                 what only the case owns per format: tower ids, MCU USB access
   <slice>/slice.yaml           format declaration (hardware.mounting.pattern), pcb.thickness
   modifiers/<slice>.yaml       stand-in for slice.yaml hardware.enclosure.modifiers (same shape)
   legends/<slice>.yaml         front-panel legend names (MOCK stand-in; the legend source is undecided)
   <slice>/hardware/BREAD_Slice.kicad_pcb   checks only: probe, hole fit, thickness; never the case
 """
-import json, math, os, re, subprocess, sys
+import importlib.util, json, math, os, re, subprocess, sys, tempfile
+from pathlib import Path
 import yaml
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -20,21 +23,42 @@ REPOS = os.environ.get('BREADS_REPOS') or os.path.abspath(os.path.join(HERE, '..
 IFACE = json.load(open(os.path.join(HERE, 'slot-interface-v1.1.json')))
 TABLE = yaml.safe_load(open(os.path.join(HERE, 'formats.yaml')))
 
+# The board formats and the format check come from bread-infra, at a pinned tag, as slices pin its workflows: one
+# judge of where a board differs from its template. BREAD_INFRA points at a clone (default: beside the slices).
+BREAD_INFRA_REF = os.environ.get('BREAD_INFRA_REF') or 'v1.5.1'
+BREAD_INFRA = os.environ.get('BREAD_INFRA') or os.path.join(REPOS, 'bread-infra')
+_INFRA_DIR = tempfile.mkdtemp(prefix='bread-infra-')
+for _rel in ('scripts/validate_board.py', 'spec/slice/formats.yaml'):
+    _r = subprocess.run(['git', '-C', BREAD_INFRA, 'show', f'{BREAD_INFRA_REF}:{_rel}'], capture_output=True, text=True)
+    if _r.returncode:
+        sys.exit(f"bread-infra {BREAD_INFRA_REF}:{_rel} not found in {BREAD_INFRA}: fetch its tags ({_r.stderr.strip()})")
+    os.makedirs(os.path.dirname(os.path.join(_INFRA_DIR, _rel)), exist_ok=True)
+    open(os.path.join(_INFRA_DIR, _rel), 'w').write(_r.stdout)
+_spec = importlib.util.spec_from_file_location('validate_board', os.path.join(_INFRA_DIR, 'scripts/validate_board.py'))
+CHECK = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(CHECK)
+FORMATS = yaml.safe_load(open(os.path.join(_INFRA_DIR, 'spec/slice/formats.yaml')))
 
-def choose_format(name, slice_yaml):
-    """The only place a format is decided: a named exception, else the declared pattern, else the stopgap."""
-    exc = TABLE['exceptions'].get(name) or {}
-    if 'format' in exc:
-        return exc['format'], f"exception: {exc['reason']}"
-    hw = slice_yaml['hardware']
-    pat = hw['mounting']['pattern']
-    for k, row in TABLE['formats'].items():
-        if row['pattern'] == pat:
-            return k, 'declared'
-    k = TABLE['stopgap_dimensions'].get(hw['pcb']['dimensions'])
-    if k is None:
-        sys.exit(f"no format: pattern {pat!r}, dimensions {hw['pcb']['dimensions']!r}")
-    return k, f'stopgap: pattern {pat!r} names no format; pcb.dimensions {hw["pcb"]["dimensions"]!r}'
+# Format-check findings the case is built around. Each needs the board fixed or an exception in its slice.yaml; an
+# excepted one gets a case response below, or none exists and the board gets no case. Every other finding (the
+# core's back-side parts, holes.keepout, the advisory front_io) is the format check's, not the case's.
+CASE_ITEMS = {'outline', 'corner_r', 'bus', 'holes', 'zones.bus_edge_strip', 'zones.bus_edge_overhang',
+              'zones.bus_window', 'zones.boss_keepout', 'zones.corner_towers'}
+BOARD_CLEAR = 0.3      # case.scad board_clear: an outline or corner within this of the format needs no change
+
+
+def case_findings(name):
+    """The board's case-relevant findings: (excepted items, refusals). A refusal is a finding that blocks the case."""
+    found, _ = CHECK.format_findings(Path(f'{REPOS}/{name}'), FORMATS)
+    excepted, refuse = set(), []
+    for f in found:
+        if f['item'].split(':')[0] not in CASE_ITEMS:
+            continue
+        if f['level'] == 'finding':
+            refuse.append(f"{f['item']} ({f['msg']}): fix the board, or declare it in slice.yaml hardware.exceptions")
+        elif f['level'] == 'excepted':
+            excepted.add(f['item'].split(':')[0])
+    return excepted, refuse
 
 
 # Known part heights above the top copper, for parts that leave through the far face (panel notch top and
@@ -84,11 +108,14 @@ def panel_data(name, geom, params, f):
 
 def resolve(name):
     sy = yaml.safe_load(open(f'{REPOS}/{name}/slice.yaml'))
-    fk, fsrc = choose_format(name, sy)
-    f = TABLE['formats'][fk]
+    fk = ((sy['hardware'].get('mounting') or {}).get('pattern'))
+    if fk not in FORMATS['formats'] or fk not in TABLE['formats']:
+        sys.exit(f"{name}: no case: pattern {fk!r} is no board format (bread-infra {BREAD_INFRA_REF})")
+    f = FORMATS['formats'][fk]
+    excepted, refuse = case_findings(name)
     sd = IFACE['slice_side_datums']; bez = IFACE['bus_edge_zone']; ret = IFACE['retention']
-    E = lambda x: round(sd['pin_row_E'] - f['bus']['inset'] + x, 3)
-    A = lambda y: round(y - f['bus']['y'], 3)
+    E = lambda x: round(sd['pin_row_E'] - f['bus']['row'][0] + x, 3)
+    A = lambda y: round(y - f['bus']['row'][1], 3)
     N = lambda z: round(sd['board_top_N'] + z, 3)
     X, Y = f['board']; i = f['holes']['inset']
     holes = [[E(x), A(y)] for x in (i, X - i) for y in (i, Y - i)]
@@ -100,11 +127,19 @@ def resolve(name):
     t_yaml = float(str(sy['hardware']['pcb']['thickness']).replace('mm', ''))
     board_holes = [h for h in geom['holes'] if h['d'] >= 4.5]
 
-    exc = TABLE['exceptions'].get(name)
-    if exc and exc.get('case') == 'none':
-        sys.exit(f"{name}: named exception, no default case: {exc['reason']}")
-    if exc and exc.get('holes') == 'from_board':
+    # case responses to the excepted findings, measured from the board file
+    if 'holes' in excepted:                       # the bosses go where the board's holes are
         holes = [[h['E'], h['A']] for h in board_holes]
+    if 'outline' in excepted:                     # an outline inside the case's clearance changes nothing
+        off = max(abs((geom['outline_E'][1] - geom['outline_E'][0]) - X), abs((geom['outline_A'][1] - geom['outline_A'][0]) - Y))
+        if off > BOARD_CLEAR:
+            refuse.append(f"outline: {off:.3f} off the format, past the case's {BOARD_CLEAR} clearance")
+    if 'corner_r' in excepted and abs(geom['corner_r'] - f['corner_r']) > BOARD_CLEAR:
+        refuse.append(f"corner_r: R{geom['corner_r']:.2f} against R{f['corner_r']:g}, past the case's {BOARD_CLEAR} clearance")
+    for item in sorted(excepted - {'holes', 'outline', 'corner_r'}):
+        refuse.append(f"{item}: excepted, but the case has no response to it")
+    if refuse:
+        sys.exit(f"{name}: no case:\n  " + "\n  ".join(refuse))
 
     mods = ((sy['hardware'].get('enclosure') or {}).get('modifiers')) or {}
     mpath = os.path.join(HERE, 'modifiers', name + '.yaml')
@@ -142,7 +177,7 @@ def resolve(name):
 
     params = {
         'board_E': [E(0), E(X)], 'board_A': [A(0), A(Y)], 'holes': holes,
-        'ret_A': [ret['towers'][t] for t in f['towers']],
+        'ret_A': [ret['towers'][t] for t in TABLE['formats'][fk]['towers']],
         'env_N': IFACE['slot_envelope_N'], 'seat_E': IFACE['seat']['seat_E'], 'board_top_N': sd['board_top_N'],
         'tongue_A': bez['case_tongue']['A'][1], 'tongue_E_min': bez['case_tongue']['E_min'],
         'win_A': bez['case_bus_window']['A'][1], 'win_N': bez['case_bus_window']['N'],
@@ -182,7 +217,7 @@ def resolve(name):
         fit.append({'case': [e, a], 'board': near and [near['E'], near['A'], near['d']], 'offset': None if off is None else round(off, 3)})
     rng = sd['board_thickness_range']
     report = {
-        'format': fk, 'format_source': fsrc,
+        'format': fk, 'format_source': f'bread-infra {BREAD_INFRA_REF}', 'excepted': sorted(excepted),
         'outline_vs_format': {'board_file_E': geom['outline_E'], 'board_file_A': geom['outline_A'],
                               'format_E': params['board_E'], 'format_A': params['board_A']},
         'thickness': {'slice_yaml': t_yaml, 'kicad_general': t_kicad, 'interface_range': rng,
@@ -192,7 +227,7 @@ def resolve(name):
         'hole_fit': fit, 'max_hole_offset': max(99 if h['offset'] is None else h['offset'] for h in fit) if fit else None,
         'mcu': {'form_factor': ff, 'port': acc and f'formats.yaml mcu_access.{ff}'},
         'legend': panel['source'],
-        'exception': exc, 'modifiers_source': 'modifiers/' + name + '.yaml' if os.path.exists(mpath) else 'slice.yaml',
+        'modifiers_source': 'modifiers/' + name + '.yaml' if os.path.exists(mpath) else 'slice.yaml',
     }
     out = {'slice': name, 'params': params, 'probe': probe, 'panel': panel, 'report': report, 'board_file': os.path.relpath(pcb, REPOS),
            'mcu_usb': usb}
@@ -211,4 +246,4 @@ if __name__ == '__main__':
             print('SKIP', e)
             continue
         print(f"{n:28s} {r['format']} t_yaml {r['thickness']['slice_yaml']} t_kicad {r['thickness']['kicad_general']}"
-              f" outline_ok {r['outline_ok']} max_hole_off {r['max_hole_offset']} exc {bool(r['exception'])} ({r['format_source'][:8]})")
+              f" outline_ok {r['outline_ok']} max_hole_off {r['max_hole_offset']} excepted {r['excepted']}")
