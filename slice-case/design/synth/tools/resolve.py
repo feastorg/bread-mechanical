@@ -6,8 +6,8 @@ Usage: python3 -I tools/resolve.py <Slice_name> [...]   (writes resolved/<slice>
 One home per fact:
   slot-interface-v1.1.json     interface numbers (frame, envelope, seat, window, towers, ear)
   formats.yaml                 board-frame format rows, stopgap format inference, named exceptions
-  <slice>/slice.yaml           format declaration (hardware.mounting.pattern), pcb.thickness
-  modifiers/<slice>.yaml       stand-in for slice.yaml hardware.enclosure.modifiers (same shape)
+  <slice>/slice.yaml           format declaration (hardware.mounting.pattern), pcb.thickness, and the case
+                               modifiers this board needs (hardware.enclosure.modifiers, slice schema 2.3)
   legends/<slice>.yaml         front-panel legend names (MOCK stand-in; the legend source is undecided)
   <slice>/hardware/BREAD_Slice.kicad_pcb   checks only: probe, hole fit, thickness; never the case
 """
@@ -107,10 +107,7 @@ def resolve(name):
         holes = [[h['E'], h['A']] for h in board_holes]
 
     mods = ((sy['hardware'].get('enclosure') or {}).get('modifiers')) or {}
-    mpath = os.path.join(HERE, 'modifiers', name + '.yaml')
-    if os.path.exists(mpath):   # stand-in file has the slice.yaml shape
-        mods = yaml.safe_load(open(mpath))['hardware']['enclosure']['modifiers'] or {}
-    unknown = set(mods) - {'wall_notches', 'floor_reliefs', 'roof_windows'}
+    unknown = set(mods) - {'wall_notches', 'floor_reliefs', 'roof_windows', 'panel_notches'}
     if unknown:
         sys.exit(f'{name}: unknown modifier keys {sorted(unknown)}')
     side = {'bottom': '-A', 'top': '+A', 'far': 'far'}
@@ -175,6 +172,15 @@ def resolve(name):
         'pb_crt_bot': [fp['E'] + fp['A'] for fp in geom['fps'] if fp['side'] == 'B' and not skip(fp)],
     }
     panel = panel_data(name, geom, params, f)
+    # cable exits the board declares: y along the front edge, top above the top copper, open into the wire slot.
+    # y stays in the opening (case.scad open_A: hole inset + boss_d / 2 + open_clear); top is above the slot
+    # (panel.scad fas_N0) and under the roof (case.scad roof_in).
+    edge = i + 4.8
+    for c in mods.get('panel_notches', []):
+        ok = isinstance(c, dict) and set(c) == {'y', 'top'} and len(c['y']) == 2
+        if not (ok and edge <= c['y'][0] < c['y'][1] <= Y - edge and 7.27 < c['top'] <= 21.57):
+            sys.exit(f"{name}: panel_notches entry {c}: needs y: [low, high] within {edge}..{Y - edge} and top: 7.27..21.57")
+        panel['panel_notches'].append([*map(A, c['y']), N(c['top'])])
     fit = []
     for (e, a) in holes:
         near = min(board_holes, key=lambda h: (h['E'] - e) ** 2 + (h['A'] - a) ** 2) if board_holes else None
@@ -192,7 +198,7 @@ def resolve(name):
         'hole_fit': fit, 'max_hole_offset': max(99 if h['offset'] is None else h['offset'] for h in fit) if fit else None,
         'mcu': {'form_factor': ff, 'port': acc and f'formats.yaml mcu_access.{ff}'},
         'legend': panel['source'],
-        'exception': exc, 'modifiers_source': 'modifiers/' + name + '.yaml' if os.path.exists(mpath) else 'slice.yaml',
+        'exception': exc,
     }
     out = {'slice': name, 'params': params, 'probe': probe, 'panel': panel, 'report': report, 'board_file': os.path.relpath(pcb, REPOS),
            'mcu_usb': usb}
