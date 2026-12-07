@@ -149,16 +149,19 @@ def plan(formats: dict, manifest: dict, findings: list[dict]) -> Plan:
     return Plan(pattern, form_factor, core, board_t, params)
 
 
-def build_slice(formats: dict, manifest: dict, findings: list[dict], geometry: dict | None = None) -> tuple[Plan, dict]:
+def build_slice(
+    formats: dict, manifest: dict, findings: list[dict], geometry: dict | None = None, heights: dict | None = None
+) -> tuple[Plan, dict]:
     """The board's plan and its case parts, in the slot frame. Raises NoCase or BadInput.
 
     geometry: the board as the format check reads it (probe.py). Given, every part of the board is checked against
-    the case, and one the case would hit refuses it."""
+    the case, and one the case would hit refuses it. heights: {ref: mm} each part stands off the board, measured
+    or declared (heights.py); a part taller than the case refuses it."""
     p = plan(formats, manifest, findings)
     parts = case.build(p.params)
     if geometry is not None:
         try:
-            hits = probe.clashes(p.params, parts, geometry)
+            hits = probe.clashes(p.params, parts, geometry, heights)
         except (KeyError, TypeError, ValueError) as e:
             raise BadInput(f"the board geometry is not in the shape the format check writes ({e!r})") from e
         if hits:

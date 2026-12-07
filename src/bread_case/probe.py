@@ -127,8 +127,13 @@ def _prism(points, n0, n1):
     return extrude(Plane.XY.offset(n0) * poly, n1 - n0, dir=(0, 0, 1))
 
 
-def board_parts(p: Params, geometry: dict):
-    """The probe solids, (label, solid) each, in the slot frame, and the reasons a part could not be probed."""
+def board_parts(p: Params, geometry: dict, heights: dict | None = None):
+    """The probe solids, (label, solid) each, in the slot frame, and the reasons a part could not be probed.
+
+    heights: {ref: mm} a part stands off the board on its own side (heights.py). A part taller than the case is
+    probed to its height, past the roof or the lid floor, so it meets the case; a shorter one is probed to the roof
+    or the floor as without it."""
+    heights = heights or {}
     c = case.Case(p)
     bus = geometry.get("bus")
     if not bus:
@@ -141,8 +146,16 @@ def board_parts(p: Params, geometry: dict):
     top, bot = p.board_top_N, p.board_top_N - p.board_t
     out, unprobed = [], []
 
-    def span(side):
-        return (top + SKIN, c.roof_in - SKIN) if side == "F" else (c.floor_in + c.lid_dz + SKIN, bot - SKIN)
+    def span(side, h=None):
+        if side == "F":
+            n1 = c.roof_in - SKIN
+            return top + SKIN, n1 if h is None else max(n1, top + h)
+        n0 = c.floor_in + c.lid_dz + SKIN
+        return (n0 if h is None else min(n0, bot - h)), bot - SKIN
+
+    def tall(label, ref):
+        h = heights.get(ref)
+        return f"{label}, {h:.1f} mm tall," if h else label
 
     w, h = geometry["size"]
     r = geometry.get("corner_r") or 0.0
@@ -184,8 +197,8 @@ def board_parts(p: Params, geometry: dict):
                 raise ValueError(f"{label}: the probe places a Nano with its USB toward -A only")
             out.append(
                 (
-                    f"{label} module",
-                    case.box((ue - 8.89, ue + 8.89), (ua + 2.54, ua + 45.72), (top + SKIN, c.roof_in - SKIN)),
+                    f"{tall(label, fp['ref'])} module",
+                    case.box((ue - 8.89, ue + 8.89), (ua + 2.54, ua + 45.72), span("F", heights.get(fp["ref"]))),
                 )
             )
             out.append(
@@ -199,7 +212,9 @@ def board_parts(p: Params, geometry: dict):
             name = label if k == 0 else f"{label} [{k}]"
             if side != fp["side"]:
                 name += " top courtyard" if side == "F" else " bottom courtyard"
-            out.append((name, _prism(pts, *span(side))))
+                out.append((name, _prism(pts, *span(side))))
+            else:
+                out.append((tall(name, fp["ref"]), _prism(pts, *span(side, heights.get(fp["ref"])))))
     return out, unprobed
 
 
@@ -220,12 +235,12 @@ def _common(a, b):
     return v, (lo.X(), lo.Y(), lo.Z(), hi.X(), hi.Y(), hi.Z())
 
 
-def clashes(p: Params, parts: dict, geometry: dict) -> list[str]:
+def clashes(p: Params, parts: dict, geometry: dict, heights: dict | None = None) -> list[str]:
     """Every probe solid that meets a case part, as a reason line: what, which part, how much, where."""
     case_parts = dict(parts)
     if "panel" in case_parts:  # closed, as fitted: the panel's stop gap (tests/contract/models.py)
         case_parts["panel"] = case.panel(p, out=0.02)
-    solids, reasons = board_parts(p, geometry)
+    solids, reasons = board_parts(p, geometry, heights)
     for label, solid in solids:
         for name, part in case_parts.items():
             if name == "usb_plug":
