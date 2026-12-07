@@ -12,7 +12,7 @@
 // The tray references the board TOP face (the socket's datum). The lid clamps the board from below and floats
 // with board thickness; rim_gap absorbs it. 4 x M3x10 go in from the lid face, into heat-set inserts. No nuts.
 //
-// Driven by -D only: format values from tools/resolve.py (formats.yaml), interface values from
+// Driven by -D only: format values from tools/resolve.py (bread-infra formats.yaml), interface values from
 // slot-interface-v1.1.json, modifiers and panel data from the slice's own data. Defaults below are an S fallback.
 
 part = "assembly";
@@ -24,7 +24,7 @@ board_r = 5.0;                 // board plan corner radius (formats.yaml corner_
 holes = [[14.1, -45.0], [74.1, -45.0], [14.1, 45.0], [74.1, 45.0]];
 ret_A = [-56.4, 56.4];
 usb_ports = [["-A", 36.7, 13.35, -0.12, 18.28, 1.5]];   // [side, E centre, width, N0, N1, corner r] (resolve.py, from
-                                                        // the board's own MCU USB and formats.yaml mcu_access)
+                                                        // the board's own MCU USB and case-formats.yaml mcu_access)
 
 // ---- interface v1.1 (-D) --------------------------------------------------------------------
 env_N = [-7.9, 22.1];

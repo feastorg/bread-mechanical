@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR CERN-OHL-S-2.0
 """partspec contract for the slice case: tray + lid + sliding front panel (case.scad, panel.scad).
 
-Parameters come from resolved/<slice>.json (tools/resolve.py: formats.yaml + slot-interface-v1.1.json
+Parameters come from resolved/<slice>.json (tools/resolve.py: bread-infra formats.yaml + case-formats.yaml + slot-interface-v1.1.json
 + slice.yaml + modifiers + legends). The board probe and the board thickness come from the slice's .kicad_pcb.
 World frame = slot frame: x = E, y = A, z = N.
 
@@ -24,7 +24,7 @@ from partspec.refs import iso_metric_thread
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 M3 = iso_metric_thread.coarse(3)
-IFACE = json.load(open(os.path.join(HERE, 'slot-interface-v1.1.json')))
+IFACE = json.load(open(os.path.join(HERE, '..', '..', '..', 'src', 'bread_case', 'slot-interface-v1.1.json')))
 THICK_MAX = IFACE['case_max_thickness_N']
 ENV_N = IFACE['slot_envelope_N']
 SEAT = IFACE['seat']['seat_E']

@@ -8,4 +8,4 @@ hardware:
       floor_reliefs:
         - {x: [18.5, 21.5], y: [5.3, 43.8], depth: through}
         - {x: [33.75, 36.75], y: [5.3, 43.8], depth: through}
-      # The Nano mini-USB wall notch is now the S format default (formats.yaml S.mcu_access.nano).
+      # The Nano mini-USB wall notch is now the S format default (src/bread_case/case-formats.yaml mcu_access.nano).
