@@ -33,9 +33,9 @@ test:
     uv run pytest -q
     just contract
 
-# The partspec contract (tests/contract/spec.py): every s_* target
+# The partspec contract (tests/contract/spec.py): every target in its TARGETS, S and L templates
 contract:
-    uv run partspec check $(uv run python -c "import ast; print(' '.join('tests/contract/spec.py:' + n.name for n in ast.parse(open('tests/contract/spec.py').read()).body if isinstance(n, ast.FunctionDef) and n.name.startswith('s_')))")
+    uv run partspec check $(uv run python -c "import sys; sys.path.insert(0, 'tests/contract'); import spec; print(' '.join('tests/contract/spec.py:' + n for n in spec.TARGETS))")
 
 # Compare the library's parts with the OpenSCAD case (needs openscad; local only, until #32)
 parity *args:

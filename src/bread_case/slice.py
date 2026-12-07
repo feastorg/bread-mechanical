@@ -36,8 +36,8 @@ CASE_ITEMS = frozenset(
 MCU_ITEM = "core.mcu"
 # Excepted findings the library answers. None yet: each response comes with its own test (bread-mechanical#22).
 RESPONSES: dict = {}
-# Formats whose case is checked (tests/contract). The L case follows with bread-mechanical#30.
-CHECKED_FORMATS = frozenset({"slice-S-v0"})
+# Formats whose case is checked (tests/contract, tools/parity.py).
+CHECKED_FORMATS = frozenset({"slice-S-v0", "slice-L-v0"})
 T_RANGE = IFACE["slice_side_datums"]["board_thickness_range"]
 
 

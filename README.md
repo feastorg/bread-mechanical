@@ -8,9 +8,9 @@
 - `slice_case.scad` — Slice enclosure design
 - `src/bread_case/` — the Slice case library (build123d): builds a Slice's tray, lid and front panel from its
   board format and core, read from bread-infra's `spec/slice/formats.yaml`. It knows no board by name. Today it
-  builds a board that meets `slice-S-v0` exactly; responses to a board's declared exceptions, the L format and
+  builds a board that meets `slice-S-v0` or `slice-L-v0` exactly; responses to a board's declared exceptions and
   the legend follow (#22). Checks: `just check && just test` (unit tests and the partspec contract in
-  `tests/contract/`); `just parity` compares it with the OpenSCAD case. A Slice's CI builds its case with
+  `tests/contract/`); `just parity [--pattern slice-L-v0 --form-factor nucleo32]` compares it with the OpenSCAD case. A Slice's CI builds its case with
   `python -m bread_case build --formats <bread-infra formats.yaml> --slice-yaml slice.yaml --findings
   <format-check findings, JSON> --out <dir>`: one STL per part and `case.json`, or exit 1 with the reasons
   the board gets no case
