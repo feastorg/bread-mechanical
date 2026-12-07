@@ -9,7 +9,7 @@ import yaml
 from bread_case import case
 from bread_case.params import template
 
-FORMATS = yaml.safe_load((Path(__file__).parent / "data" / "bread-infra-v1.5.1-formats.yaml").read_text())
+FORMATS = yaml.safe_load((Path(__file__).parent / "data" / "bread-infra-v1.6.0-formats.yaml").read_text())
 
 
 @pytest.mark.parametrize("board_t", [1.4, 1.6, 1.8])

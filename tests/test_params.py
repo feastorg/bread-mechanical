@@ -9,7 +9,7 @@ import yaml
 
 from bread_case.params import template
 
-FORMATS = yaml.safe_load((Path(__file__).parent / "data" / "bread-infra-v1.5.1-formats.yaml").read_text())
+FORMATS = yaml.safe_load((Path(__file__).parent / "data" / "bread-infra-v1.6.0-formats.yaml").read_text())
 
 
 def test_s_template_in_the_slot_frame():
@@ -81,5 +81,7 @@ def test_back_side_mcu_is_refused():
 
 
 def test_missing_core_is_refused():
+    f = copy.deepcopy(FORMATS)
+    del f["formats"]["slice-L-v0"]["cores"]["nano"]
     with pytest.raises(ValueError, match="no 'nano' core"):
-        template(FORMATS, "slice-L-v0", "nano")
+        template(f, "slice-L-v0", "nano")

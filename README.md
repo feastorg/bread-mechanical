@@ -10,7 +10,10 @@
   board format and core, read from bread-infra's `spec/slice/formats.yaml`. It knows no board by name. Today it
   builds a board that meets `slice-S-v0` exactly; responses to a board's declared exceptions, the L format and
   the legend follow (#22). Checks: `just check && just test` (unit tests and the partspec contract in
-  `tests/contract/`); `just parity` compares it with the OpenSCAD case
+  `tests/contract/`); `just parity` compares it with the OpenSCAD case. A Slice's CI builds its case with
+  `python -m bread_case build --formats <bread-infra formats.yaml> --slice-yaml slice.yaml --findings
+  <format-check findings, JSON> --out <dir>`: one STL per part and `case.json`, or exit 1 with the reasons
+  the board gets no case
 - `slice-case/` — Parametric, data-driven Slice case and Loaf_x004 backplane part, with checks and print guide
 - `sbc-case/` — Cases and a 2020 extrusion mount for the single-board computers that run a BREAD (Raspberry Pi
   4B, 3A+, Zero 2 W), built on SBC Case Builder, with checks and print guide. `GPL-3.0-or-later` only
