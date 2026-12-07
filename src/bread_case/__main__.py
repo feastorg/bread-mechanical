@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR CERN-OHL-S-2.0
-"""Build a Slice's case: python -m bread_case build --formats F --slice-yaml S --findings J --out DIR
+"""Build a Slice's case: python -m bread_case build --formats F --slice-yaml S --findings J [--geometry G] --out DIR
 
 Writes one STL per part into DIR, in the slot frame (not print orientation), and case.json: the plan's inputs
-and parameters, or the reasons the board gets no case. Exit 0 built, 1 no case, 2 bad input.
+and parameters, or the reasons the board gets no case. With --geometry (the format check's board geometry), each of
+the board's parts is checked against the case first. Exit 0 built, 1 no case, 2 bad input or a failed check.
 """
 
 import argparse
@@ -24,12 +25,14 @@ def main(argv=None):
     b.add_argument("--formats", required=True, type=Path, help="bread-infra spec/slice/formats.yaml")
     b.add_argument("--slice-yaml", required=True, type=Path, help="the Slice's slice.yaml")
     b.add_argument("--findings", required=True, type=Path, help="the format check's findings, a JSON list")
+    b.add_argument("--geometry", type=Path, help="the board's geometry from the format check: probe the board's parts")
     b.add_argument("--out", required=True, type=Path, help="an empty or new directory for the STLs and case.json")
     a = ap.parse_args(argv)
     try:
         formats = yaml.safe_load(a.formats.read_text())
         manifest = yaml.safe_load(a.slice_yaml.read_text())
         findings = json.loads(a.findings.read_text())
+        geometry = json.loads(a.geometry.read_text()) if a.geometry else None
     except (OSError, ValueError, yaml.YAMLError) as e:
         print(f"bread_case: {e}", file=sys.stderr)
         return 2
@@ -37,8 +40,8 @@ def main(argv=None):
         print(f"bread_case: {a.out} is not an empty directory", file=sys.stderr)
         return 2
     try:
-        plan, parts = build_slice(formats, manifest, findings)
-    except BadInput as e:
+        plan, parts = build_slice(formats, manifest, findings, geometry)
+    except (BadInput, RuntimeError) as e:
         print(f"bread_case: {e}", file=sys.stderr)
         return 2
     except NoCase as e:
@@ -57,6 +60,8 @@ def main(argv=None):
         "core": plan.core,
         "board_t": plan.board_t,
         "params": asdict(plan.params),
+        "board_probed": geometry is not None,
+        "height_checked": False,  # parts are probed by footprint to the roof, not by height (#40)
     }
     written = []
     try:

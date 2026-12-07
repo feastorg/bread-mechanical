@@ -12,8 +12,9 @@
   the legend follow (#22). Checks: `just check && just test` (unit tests and the partspec contract in
   `tests/contract/`); `just parity [--pattern slice-L-v0 --form-factor nucleo32]` compares it with the OpenSCAD case. A Slice's CI builds its case with
   `python -m bread_case build --formats <bread-infra formats.yaml> --slice-yaml slice.yaml --findings
-  <format-check findings, JSON> --out <dir>`: one STL per part and `case.json`, or exit 1 with the reasons
-  the board gets no case
+  <format-check findings, JSON> --geometry <board geometry, JSON> --out <dir>`: one STL per part and
+  `case.json`, or exit 1 with the reasons the board gets no case, among them each of the board's own parts the case
+  would hit
 - `slice-case/` — Parametric, data-driven Slice case and Loaf_x004 backplane part, with checks and print guide
 - `sbc-case/` — Cases and a 2020 extrusion mount for the single-board computers that run a BREAD (Raspberry Pi
   4B, 3A+, Zero 2 W), built on SBC Case Builder, with checks and print guide. `GPL-3.0-or-later` only

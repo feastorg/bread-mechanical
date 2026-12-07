@@ -10,7 +10,7 @@ the case is built around, and the case's answer to each, is the case's knowledge
 import re
 from dataclasses import dataclass
 
-from . import case
+from . import case, probe
 from .params import CASE_FORMATS, IFACE, Params, template
 
 # Format-check findings the case is built around. An unexcepted one blocks the case: the board is to be fixed, or
@@ -149,7 +149,18 @@ def plan(formats: dict, manifest: dict, findings: list[dict]) -> Plan:
     return Plan(pattern, form_factor, core, board_t, params)
 
 
-def build_slice(formats: dict, manifest: dict, findings: list[dict]) -> tuple[Plan, dict]:
-    """The board's plan and its case parts, in the slot frame. Raises NoCase or BadInput."""
+def build_slice(formats: dict, manifest: dict, findings: list[dict], geometry: dict | None = None) -> tuple[Plan, dict]:
+    """The board's plan and its case parts, in the slot frame. Raises NoCase or BadInput.
+
+    geometry: the board as the format check reads it (probe.py). Given, every part of the board is checked against
+    the case, and one the case would hit refuses it."""
     p = plan(formats, manifest, findings)
-    return p, case.build(p.params)
+    parts = case.build(p.params)
+    if geometry is not None:
+        try:
+            hits = probe.clashes(p.params, parts, geometry)
+        except (KeyError, TypeError, ValueError) as e:
+            raise BadInput(f"the board geometry is not in the shape the format check writes ({e!r})") from e
+        if hits:
+            raise NoCase(hits)
+    return p, parts
