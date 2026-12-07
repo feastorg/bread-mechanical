@@ -33,7 +33,6 @@ PROBE_CLEAR = 0.2  # mm the outline is grown by (case.scad pb_clear)
 SKIN = 0.02  # mm prisms stop short of the board and the roof
 MIN_CLASH = 1e-3  # mm3 of overlap that counts as a clash
 SKIP = ("MountingHole",)  # footprints that are holes, not parts: the case's bosses go through them
-BUS = "PinSocket_1x10"  # the bus socket: probed as its body (slot interface), not its courtyard
 NANO = ("Arduino_Nano",)  # probed as module and receptacle
 
 
@@ -58,14 +57,38 @@ def _hull(points):
     return lower[:-1] + upper[:-1]
 
 
+def _meet(p, q, r, s):
+    """Whether segments pq and rs touch or cross."""
+
+    def side(a, b, c):
+        v = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        return (v > 1e-9) - (v < -1e-9)
+
+    def on(a, b, c):
+        return (
+            min(a[0], b[0]) - 1e-9 <= c[0] <= max(a[0], b[0]) + 1e-9
+            and min(a[1], b[1]) - 1e-9 <= c[1] <= max(a[1], b[1]) + 1e-9
+        )
+
+    d1, d2, d3, d4 = side(r, s, p), side(r, s, q), side(p, q, r), side(p, q, s)
+    if d1 * d2 < 0 and d3 * d4 < 0:
+        return True
+    return any(d == 0 and on(a, b, c) for d, a, b, c in ((d1, r, s, p), (d2, r, s, q), (d3, p, q, r), (d4, p, q, s)))
+
+
 def _ring(loop):
-    """A loop's vertices if its edges close up in order, else None."""
+    """A loop's vertices if its edges close up in order without crossing themselves, else None."""
     edges = [(tuple(a), tuple(b)) for a, b in loop]
     if len(edges) < 3:
         return None
     for (_, b), (c, _) in zip(edges, edges[1:] + edges[:1], strict=True):
         if math.dist(b, c) > 1e-6:
             return None
+    n = len(edges)
+    for i in range(n):
+        for j in range(i + 2, n - (i == 0)):
+            if _meet(*edges[i], *edges[j]):
+                return None  # crosses itself: its hull, which holds all of it, is taken instead
     return [a for a, _ in edges]
 
 
@@ -120,8 +143,8 @@ def board_parts(p: Params, geometry: dict):
 
     for fp in geometry.get("fps", []):
         lib = fp.get("lib", "")
-        if lib.startswith(SKIP) or BUS in lib:
-            continue
+        if lib.startswith(SKIP) or fp["ref"] == geometry["bus"]["ref"]:
+            continue  # the bus socket is probed as its body above
         label = f"{fp['ref']} ({lib})"
         if lib.startswith(NANO):
             t = math.radians(fp["rot"])

@@ -84,6 +84,20 @@ def test_a_loose_courtyard_is_taken_as_its_hull():
     assert sorted(out[0]) == [(0, 0), (0, 3), (4, 0), (4, 3)]
 
 
+def test_a_courtyard_that_crosses_itself_is_still_probed(template_case):
+    p, parts = template_case
+    bow = [[62.0, 1.0], [69.0, 9.0], [69.0, 1.0], [62.0, 9.0]]  # a bow-tie: its signed area is zero
+    part = fp("J9", "TerminalBlock", 62.0, 1.0, 69.0, 9.0)
+    part["loops"] = [[[a, b] for a, b in zip(bow, bow[1:] + bow[:1], strict=True)]]
+    assert any(h.startswith("J9 (TerminalBlock) meets the tray") for h in probe.clashes(p.params, parts, board(part)))
+
+
+def test_only_the_bus_socket_is_skipped(template_case):
+    p, parts = template_case
+    hits = probe.clashes(p.params, parts, board(fp("J8", "PinSocket_1x10_P2.54mm_Vertical", 62.0, 1.0, 69.0, 9.0)))
+    assert any(h.startswith("J8 ") for h in hits)
+
+
 def test_build_slice_refuses_a_board_that_does_not_fit():
     with pytest.raises(NoCase, match="J9"):
         build_slice(FORMATS, MANIFEST, [], board(fp("J9", "TerminalBlock", 62.0, 1.0, 69.0, 9.0)))
