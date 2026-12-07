@@ -29,7 +29,9 @@ CASE_ITEMS = frozenset(
         "zones.corner_towers",
     }
 )
-# The USB port is placed from the core's MCU, so where the case has MCU access a moved MCU is a case item too.
+# The USB port and plug are placed from the core's MCU and checked there, so where the case has MCU access a moved
+# MCU is a case item too. That includes a Nano 2.54 nearer the -A wall (the OpenSCAD case's nano-b USB group):
+# its port is where the template's is, but the library's plug probes cover the template position only.
 # The status window is placed from the core's LED and does not follow a moved one yet (bread-mechanical#25).
 MCU_ITEM = "core.mcu"
 # Excepted findings the library answers. None yet: each response comes with its own test (bread-mechanical#22).
@@ -67,12 +69,26 @@ def _thickness(value) -> float:
     return float(m.group(1))
 
 
+LEVELS = frozenset({"finding", "advisory", "excepted"})
+
+
 def _findings(findings) -> list[dict]:
     if not isinstance(findings, list) or not all(
         isinstance(f, dict) and all(isinstance(f.get(k), str) for k in ("item", "level", "msg")) for f in findings
     ):
         raise BadInput("findings must be a list of {item, level, msg} strings, as the format check gives them")
+    unknown = sorted({f["level"] for f in findings} - LEVELS)
+    if unknown:
+        raise BadInput(f"finding levels {unknown}: the format check gives only {sorted(LEVELS)}")
     return findings
+
+
+def _text(value, key, optional=False):
+    if value is None and optional:
+        return None
+    if not isinstance(value, str):
+        raise BadInput(f"{key} {value!r} is not a string")
+    return value
 
 
 def _section(d, key):
@@ -91,13 +107,15 @@ def plan(formats: dict, manifest: dict, findings: list[dict]) -> Plan:
     findings: the format check's findings for the board, each {item, level, msg}."""
     if not isinstance(manifest, dict):
         raise BadInput("slice.yaml is not a mapping")
+    if not isinstance(formats, dict) or not isinstance(formats.get("formats"), dict):
+        raise BadInput("the format table has no formats mapping")
     hw = _section(manifest, "hardware")
     findings = _findings(findings)
-    pattern = _section(hw, "mounting").get("pattern")
+    pattern = _text(_section(hw, "mounting").get("pattern"), "hardware.mounting.pattern", optional=True)
     if not pattern:
         raise NoCase(["hardware.mounting.pattern is not set: the board meets no format"])
-    form_factor = _section(hw, "mcu").get("form_factor")
-    core = hw.get("core", "v0")
+    form_factor = _text(_section(hw, "mcu").get("form_factor"), "hardware.mcu.form_factor", optional=True)
+    core = _text(hw.get("core", "v0"), "hardware.core")
     board_t = _thickness(_section(hw, "pcb").get("thickness", "1.6mm"))
 
     reasons = []

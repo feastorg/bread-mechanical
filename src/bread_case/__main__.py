@@ -42,15 +42,14 @@ def main(argv=None):
         print(f"bread_case: {e}", file=sys.stderr)
         return 2
     except NoCase as e:
-        a.out.mkdir(parents=True, exist_ok=True)
-        (a.out / "case.json").write_text(json.dumps({"case": None, "reasons": e.reasons}, indent=1) + "\n")
         print("no case:", *e.reasons, sep="\n  ", file=sys.stderr)
-        return 1
-    a.out.mkdir(parents=True, exist_ok=True)
-    for name, shape in parts.items():
-        if not export_stl(shape, str(a.out / f"{name}.stl"), tolerance=0.01, angular_tolerance=0.1):
-            print(f"bread_case: could not write {name}.stl", file=sys.stderr)
+        try:
+            a.out.mkdir(parents=True, exist_ok=True)
+            (a.out / "case.json").write_text(json.dumps({"case": None, "reasons": e.reasons}, indent=1) + "\n")
+        except OSError as w:
+            print(f"bread_case: {w}", file=sys.stderr)
             return 2
+        return 1
     report = {
         "case": sorted(parts),
         "pattern": plan.pattern,
@@ -59,7 +58,15 @@ def main(argv=None):
         "board_t": plan.board_t,
         "params": asdict(plan.params),
     }
-    (a.out / "case.json").write_text(json.dumps(report, indent=1) + "\n")
+    try:
+        a.out.mkdir(parents=True, exist_ok=True)
+        for name, shape in parts.items():
+            if not export_stl(shape, str(a.out / f"{name}.stl"), tolerance=0.01, angular_tolerance=0.1):
+                raise OSError(f"could not write {name}.stl")
+        (a.out / "case.json").write_text(json.dumps(report, indent=1) + "\n")
+    except OSError as w:
+        print(f"bread_case: {w}", file=sys.stderr)
+        return 2
     print(f"case: {', '.join(sorted(parts))} -> {a.out}")
     return 0
 

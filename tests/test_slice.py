@@ -148,11 +148,20 @@ def test_modifiers_are_refused_not_dropped():
         (None, []),
         ({"hardware": [1]}, []),
         (_with(pcb={"thickness": "1.6.2mm"}), []),
+        (_with(mounting={"pattern": ["slice-S-v0"]}), []),
+        (_with(mcu={"form_factor": ["nano"]}), []),
+        (_with(core=["v1"]), []),
+        (TEMPLATE, [{"item": "outline", "level": "error", "msg": "x"}]),
     ],
 )
 def test_bad_input(manifest, findings):
     with pytest.raises(BadInput):
         plan(FORMATS, manifest, findings)
+
+
+def test_a_format_table_without_formats_is_bad_input():
+    with pytest.raises(BadInput):
+        plan({"formats": None}, TEMPLATE, [])
 
 
 def _cli(tmp_path, manifest_text, findings_text, out):
@@ -174,3 +183,22 @@ def test_cli_wants_an_empty_out_dir(tmp_path):
     (out / "tray.stl").write_text("old")
     assert _cli(tmp_path, yaml.safe_dump(TEMPLATE), "[]", out) == 2
     assert (out / "tray.stl").read_text() == "old"
+
+
+def test_cli_accepts_an_empty_out_dir(tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    assert (
+        _cli(tmp_path, yaml.safe_dump(TEMPLATE), json.dumps([{"item": "bus", "level": "finding", "msg": "x"}]), out)
+        == 1
+    )
+    assert json.loads((out / "case.json").read_text())["case"] is None
+
+
+def test_cli_a_failed_write_exits_2(tmp_path, monkeypatch):
+    import bread_case.__main__ as cli
+
+    monkeypatch.setattr(cli, "export_stl", lambda *a, **k: False)
+    out = tmp_path / "out"
+    assert _cli(tmp_path, yaml.safe_dump(TEMPLATE), "[]", out) == 2
+    assert not (out / "case.json").exists()
