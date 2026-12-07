@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: GPL-3.0-or-later OR CERN-OHL-S-2.0
+"""Build a Slice's case: python -m bread_case build --formats F --slice-yaml S --findings J --out DIR
+
+Writes one STL per part into DIR, in the slot frame (not print orientation), and case.json: the plan's inputs
+and parameters, or the reasons the board gets no case. Exit 0 built, 1 no case, 2 bad input.
+"""
+
+import argparse
+import json
+import sys
+from dataclasses import asdict
+from pathlib import Path
+
+import yaml
+from build123d import export_stl
+
+from .slice import NoCase, build_slice
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="python -m bread_case")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    b = sub.add_parser("build", help="build a Slice's case")
+    b.add_argument("--formats", required=True, type=Path, help="bread-infra spec/slice/formats.yaml")
+    b.add_argument("--slice-yaml", required=True, type=Path, help="the Slice's slice.yaml")
+    b.add_argument("--findings", required=True, type=Path, help="the format check's findings, a JSON list")
+    b.add_argument("--out", required=True, type=Path, help="directory for the STLs and case.json")
+    a = ap.parse_args(argv)
+    try:
+        formats = yaml.safe_load(a.formats.read_text())
+        manifest = yaml.safe_load(a.slice_yaml.read_text())
+        findings = json.loads(a.findings.read_text())
+    except (OSError, ValueError, yaml.YAMLError) as e:
+        print(f"bread_case: {e}", file=sys.stderr)
+        return 2
+    a.out.mkdir(parents=True, exist_ok=True)
+    try:
+        plan, parts = build_slice(formats, manifest, findings)
+    except NoCase as e:
+        (a.out / "case.json").write_text(json.dumps({"case": None, "reasons": e.reasons}, indent=1) + "\n")
+        print("no case:", *e.reasons, sep="\n  ", file=sys.stderr)
+        return 1
+    for name, shape in parts.items():
+        export_stl(shape, str(a.out / f"{name}.stl"), tolerance=0.01, angular_tolerance=0.1)
+    report = {
+        "case": sorted(parts),
+        "pattern": plan.pattern,
+        "form_factor": plan.form_factor,
+        "core": plan.core,
+        "board_t": plan.board_t,
+        "params": asdict(plan.params),
+    }
+    (a.out / "case.json").write_text(json.dumps(report, indent=1) + "\n")
+    print(f"case: {', '.join(sorted(parts))} -> {a.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
