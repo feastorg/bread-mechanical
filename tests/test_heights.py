@@ -140,6 +140,28 @@ def test_a_declared_height_for_no_part_is_bad_input(tmp_path):
     assert _run(tmp_path, m, board()) == 2
 
 
-def test_board_step_needs_geometry(tmp_path):
+def test_board_step_needs_geometry(capsys):
     with pytest.raises(SystemExit):
         main(["build", "--formats", "f", "--slice-yaml", "s", "--findings", "j", "--board-step", "b", "--out", "o"])
+    assert "--board-step needs --geometry" in capsys.readouterr().err
+
+
+def test_a_short_declaration_does_not_hide_a_tall_model(tmp_path):
+    s = step(tmp_path, ("SOIC-8", 30.5, 60.5, 35.5, 65.5, 1.51, 46.51))  # 45 tall
+    m = {"hardware": {**MANIFEST["hardware"], "heights": {"U1": 2, "A1": 20.8}}}
+    assert _run(tmp_path, m, board(), "--board-step", str(s)) == 1
+    assert "U1 (SOIC-8), 45.0 mm tall" in json.loads((tmp_path / "out" / "case.json").read_text())["reasons"][0]
+
+
+def test_a_model_on_a_mounting_hole_is_unmatched(tmp_path):
+    s = step(tmp_path, ("tall", 1.0, 1.0, 9.0, 9.0, 1.51, 46.51))  # over H1 only
+    m = {"hardware": {**MANIFEST["hardware"], "heights": {"A1": 20.8, "U1": 1.0}}}
+    assert _run(tmp_path, m, board(), "--board-step", str(s)) == 0
+    report = json.loads((tmp_path / "out" / "case.json").read_text())
+    assert report["heights"]["unmatched_models"] == ["tall at x 5.0, y 5.0"] and report["height_checked"] is False
+
+
+def test_a_part_with_pads_but_no_courtyard_needs_a_height():
+    g = board(fp("HS1", "Heatsink_Pad", 40.0, 60.0, 44.0, 64.0))
+    g["fps"][-1]["loops"], g["fps"][-1]["loop_sides"], g["fps"][-1]["box_from"] = None, None, "pads"
+    assert "HS1" in heights.bodies(g)

@@ -56,7 +56,10 @@ def main(argv=None):
         if a.board_step:
             measured, orphans = hts.measure(a.board_step, geometry)
         if geometry is not None:
-            heights = {ref: h for ref, (_, h, _) in measured.items()} | declared
+            # the taller of the model and the declaration: a stale or short declaration never hides a model
+            heights = {ref: h for ref, (_, h, _) in measured.items()}
+            for ref, h in declared.items():
+                heights[ref] = max(h, heights.get(ref, 0.0))
     except (OSError, TypeError, ValueError) as e:
         print(f"bread_case: {e}", file=sys.stderr)
         return 2

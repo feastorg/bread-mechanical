@@ -53,7 +53,9 @@ def measure(step_path, geometry: dict) -> tuple[dict, list[str]]:
     x0, y0 = body.min.X, body.min.Y
     top, bot = body.max.Z, body.min.Z
     mid = (top + bot) / 2
-    fps = [f for f in geometry.get("fps", []) if f.get("box")]
+    # a mounting hole's height would never be checked (the probe skips holes), so no model is matched to one: a model
+    # there is left unmatched, and the heights unchecked
+    fps = [f for f in geometry.get("fps", []) if f.get("box") and not f.get("lib", "").startswith("MountingHole")]
     heights, orphans = {}, []
     for i, (name, bb) in enumerate(models):
         if i == k:
@@ -86,9 +88,16 @@ def declared(manifest: dict) -> dict:
 
 
 def bodies(geometry: dict) -> list[str]:
-    """The parts that have a body to measure: placed by KiCad (not a hole, solder jumper or test pad: bread-infra
-    board_geometry placed), with a courtyard, and not the bus socket, whose body is the slot interface's."""
+    """The parts that must have a height: every part the probe extends (one with a courtyard or pads, not a mounting
+    hole, and not the bus socket, whose body is the slot interface's) that KiCad places. An unplaced part (a solder
+    jumper, a test pad: bread-infra board_geometry placed) is taken to have no body unless its model shows one, in
+    which case it is measured like any other."""
     bus = (geometry.get("bus") or {}).get("ref")
     return sorted(
-        f["ref"] for f in geometry.get("fps", []) if f.get("placed", True) and f.get("loops") and f["ref"] != bus
+        f["ref"]
+        for f in geometry.get("fps", [])
+        if f.get("placed", True)
+        and f.get("box")
+        and not f.get("lib", "").startswith("MountingHole")
+        and f["ref"] != bus
     )

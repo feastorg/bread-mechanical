@@ -153,9 +153,11 @@ def board_parts(p: Params, geometry: dict, heights: dict | None = None):
         n0 = c.floor_in + c.lid_dz + SKIN
         return (n0 if h is None else min(n0, bot - h)), bot - SKIN
 
-    def tall(label, ref):
+    def tall(label, ref, side):
+        """The label, with the part's height where that height takes its probe past the case's own reach."""
         h = heights.get(ref)
-        return f"{label}, {h:.1f} mm tall," if h else label
+        reach = c.roof_in - SKIN - top if side == "F" else bot - SKIN - (c.floor_in + c.lid_dz + SKIN)
+        return f"{label}, {h:.1f} mm tall," if h and h > reach else label
 
     w, h = geometry["size"]
     r = geometry.get("corner_r") or 0.0
@@ -197,7 +199,7 @@ def board_parts(p: Params, geometry: dict, heights: dict | None = None):
                 raise ValueError(f"{label}: the probe places a Nano with its USB toward -A only")
             out.append(
                 (
-                    f"{tall(label, fp['ref'])} module",
+                    f"{tall(label, fp['ref'], 'F')} module",
                     case.box((ue - 8.89, ue + 8.89), (ua + 2.54, ua + 45.72), span("F", heights.get(fp["ref"]))),
                 )
             )
@@ -214,7 +216,7 @@ def board_parts(p: Params, geometry: dict, heights: dict | None = None):
                 name += " top courtyard" if side == "F" else " bottom courtyard"
                 out.append((name, _prism(pts, *span(side))))
             else:
-                out.append((tall(name, fp["ref"]), _prism(pts, *span(side, heights.get(fp["ref"])))))
+                out.append((tall(name, fp["ref"], side), _prism(pts, *span(side, heights.get(fp["ref"])))))
     return out, unprobed
 
 
