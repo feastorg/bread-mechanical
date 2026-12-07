@@ -143,7 +143,7 @@ def plan(formats: dict, manifest: dict, findings: list[dict]) -> Plan:
         reasons.append(str(e))
         params = None
     except (KeyError, TypeError, IndexError) as e:
-        raise BadInput(f"the format table's {pattern!r} entry is not in the shape it should be ({e!r})") from e
+        raise BadInput(f"the case could not be derived from the format table and the case's own data ({e!r})") from e
     if reasons:
         raise NoCase(dict.fromkeys(reasons))  # one line per distinct reason (two hole findings read the same)
     return Plan(pattern, form_factor, core, board_t, params)

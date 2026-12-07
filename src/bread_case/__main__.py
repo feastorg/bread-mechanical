@@ -65,7 +65,8 @@ def main(argv=None):
             written.append(a.out / f"{name}.stl")
             if not export_stl(shape, str(written[-1]), tolerance=0.01, angular_tolerance=0.1):
                 raise OSError(f"could not write {name}.stl")
-        (a.out / "case.json").write_text(json.dumps(report, indent=1) + "\n")
+        written.append(a.out / "case.json")
+        written[-1].write_text(json.dumps(report, indent=1) + "\n")
     except OSError as w:
         for f in written:  # no partial case: only the files this run wrote, in a directory it found empty
             f.unlink(missing_ok=True)
