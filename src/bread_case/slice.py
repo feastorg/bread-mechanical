@@ -30,8 +30,8 @@ CASE_ITEMS = frozenset(
     }
 )
 # The USB port and plug are placed from the core's MCU and checked there, so where the case has MCU access a moved
-# MCU is a case item too. That includes a Nano 2.54 nearer the -A wall (the OpenSCAD case's nano-b USB group):
-# its port is where the template's is, but the library's plug probes cover the template position only.
+# MCU is a case item too. That includes a Nano 2.54 nearer the -A wall: its port is where the template's is, but
+# the plug has been checked only against a receptacle at the template position.
 # The status window is placed from the core's LED and does not follow a moved one yet (bread-mechanical#25).
 MCU_ITEM = "core.mcu"
 # Excepted findings the library answers. None yet: each response comes with its own test (bread-mechanical#22).
@@ -119,6 +119,9 @@ def plan(formats: dict, manifest: dict, findings: list[dict]) -> Plan:
     board_t = _thickness(_section(hw, "pcb").get("thickness", "1.6mm"))
 
     reasons = []
+    fmt = formats["formats"].get(pattern)
+    if isinstance(fmt, dict) and form_factor is not None and form_factor not in (fmt.get("cores") or {}):
+        reasons.append(f"hardware.mcu.form_factor {form_factor!r}: {pattern} has no such core")
     if pattern not in CHECKED_FORMATS:
         reasons.append(f"{pattern}: the library's case for this format is not checked yet")
     if not T_RANGE[0] <= board_t <= T_RANGE[1]:
@@ -139,6 +142,8 @@ def plan(formats: dict, manifest: dict, findings: list[dict]) -> Plan:
     except ValueError as e:
         reasons.append(str(e))
         params = None
+    except (KeyError, TypeError, IndexError) as e:
+        raise BadInput(f"the format table's {pattern!r} entry is not in the shape it should be ({e!r})") from e
     if reasons:
         raise NoCase(dict.fromkeys(reasons))  # one line per distinct reason (two hole findings read the same)
     return Plan(pattern, form_factor, core, board_t, params)

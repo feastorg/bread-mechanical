@@ -164,6 +164,19 @@ def test_a_format_table_without_formats_is_bad_input():
         plan({"formats": None}, TEMPLATE, [])
 
 
+@pytest.mark.parametrize("entry", ["x", {}, None])
+def test_a_malformed_format_entry_is_bad_input(entry):
+    f = copy.deepcopy(FORMATS)
+    f["formats"]["slice-S-v0"] = entry
+    with pytest.raises(BadInput):
+        plan(f, TEMPLATE, [])
+
+
+@pytest.mark.parametrize("ff", ["Nano", "", "esp32"])
+def test_a_form_factor_the_format_lacks_is_refused(ff):
+    assert any("has no such core" in r for r in _reasons(_with(mcu={"form_factor": ff})))
+
+
 def _cli(tmp_path, manifest_text, findings_text, out):
     (tmp_path / "slice.yaml").write_text(manifest_text)
     (tmp_path / "findings.json").write_text(findings_text)
@@ -198,7 +211,14 @@ def test_cli_accepts_an_empty_out_dir(tmp_path):
 def test_cli_a_failed_write_exits_2(tmp_path, monkeypatch):
     import bread_case.__main__ as cli
 
-    monkeypatch.setattr(cli, "export_stl", lambda *a, **k: False)
+    calls = []
+
+    def second_fails(shape, path, **kw):  # the first part writes, the second does not
+        calls.append(path)
+        Path(path).write_text("stl")
+        return len(calls) < 2
+
+    monkeypatch.setattr(cli, "export_stl", second_fails)
     out = tmp_path / "out"
     assert _cli(tmp_path, yaml.safe_dump(TEMPLATE), "[]", out) == 2
-    assert not (out / "case.json").exists()
+    assert list(out.iterdir()) == []

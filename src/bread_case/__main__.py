@@ -58,13 +58,17 @@ def main(argv=None):
         "board_t": plan.board_t,
         "params": asdict(plan.params),
     }
+    written = []
     try:
         a.out.mkdir(parents=True, exist_ok=True)
         for name, shape in parts.items():
-            if not export_stl(shape, str(a.out / f"{name}.stl"), tolerance=0.01, angular_tolerance=0.1):
+            written.append(a.out / f"{name}.stl")
+            if not export_stl(shape, str(written[-1]), tolerance=0.01, angular_tolerance=0.1):
                 raise OSError(f"could not write {name}.stl")
         (a.out / "case.json").write_text(json.dumps(report, indent=1) + "\n")
     except OSError as w:
+        for f in written:  # no partial case: only the files this run wrote, in a directory it found empty
+            f.unlink(missing_ok=True)
         print(f"bread_case: {w}", file=sys.stderr)
         return 2
     print(f"case: {', '.join(sorted(parts))} -> {a.out}")
