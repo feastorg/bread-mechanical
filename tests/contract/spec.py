@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR CERN-OHL-S-2.0
-"""partspec contract for the case library: the S template case (no exceptions, nano core v1), built by
+"""partspec contract for the case library: the S and L template cases (no exceptions, nano core v1), built by
 models.py from bread-infra's formats at the pinned tag in tests/data. World frame = slot frame: x = E, y = A, z = N.
 
 Ported from slice-case/design/synth/spec.py, the checks that need no board file. The board probes (the board's own
-courtyards against the case) run in each Slice's build, which has its board (bread-infra#64).
+courtyards against the case) run in each Slice's build, which has its board (bread-infra#64). Targets: s_* for the
+S template, l_* for the L (TARGETS lists them all).
 
 Limits and their homes:
   * slot-interface-v1.1.json: envelope N, thickness 30.0, seat_E, bus window, tongue, towers, ear hole d3.8,
@@ -16,6 +17,7 @@ Limits and their homes:
 """
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
 from partspec import Part, build123d, region
@@ -52,61 +54,102 @@ FAS_N0 = 6.0
 STATUS_W, STATUS_Z, LED_FACE = 3.5, (0.27, 2.47), 0.6
 INSERT_TOP = BOARD_TOP + 1.0
 SPIGOT_TOP = BOARD_TOP + 0.4
-
-# The S template, in the slot frame (bread-infra slice-S-v0: 70 x 100, holes 5 in, bus row 3.6 / 50.0; nano core
-# v1: Nano USB front face at A -49.55, E 36.73; LED at x 50.5). Typed here as the contract's own statement.
-BOARD_E, BOARD_A = (9.1, 79.1), (-50.0, 50.0)
-HOLES = [(14.1, -45.0), (14.1, 45.0), (74.1, -45.0), (74.1, 45.0)]
-RET_A = (-56.4, 56.4)
-USB = (36.73, -49.55)
-STATUS_X = 50.5
-A0, A1, E1 = BOARD_A[0] - 2.3, BOARD_A[1] + 2.3, BOARD_E[1] + 0.3
-OPEN_E0 = BOARD_E[1] - FRONT_INSET
-OPEN_A = (-45 + 4.5 + 0.3, 45 - 4.5 - 0.3)
-PAN_E0 = OPEN_E0 + PAN_GAP
+STATUS_X = 50.5  # core v1 LED, the same on every template
 
 
-def _src(method, **params):
-    return build123d(MODELS, method=method, **params)
+@dataclass(frozen=True)
+class Template:
+    """A template board in the slot frame, typed here as the contract's own statement."""
+
+    key: str
+    pattern: str
+    board_E: tuple
+    board_A: tuple
+    holes: tuple
+    ret_A: tuple
+    usb: tuple  # Nano USB front face (E, A)
+
+    @property
+    def A0(self):
+        return self.board_A[0] - 2.3
+
+    @property
+    def A1(self):
+        return self.board_A[1] + 2.3
+
+    @property
+    def E1(self):
+        return self.board_E[1] + 0.3
+
+    @property
+    def open_E0(self):
+        return self.board_E[1] - FRONT_INSET
+
+    @property
+    def open_A(self):
+        far = [a for e, a in self.holes if e > sum(self.board_E) / 2]
+        return (min(far) + 4.5 + 0.3, max(far) - 4.5 - 0.3)
+
+    @property
+    def pan_E0(self):
+        return self.open_E0 + PAN_GAP
+
+
+# bread-infra slice-S-v0: 70 x 100; slice-L-v0: 100 x 145. Holes 5 in, bus row 3.6 from the bus edge and 50.0 up
+# from the -A edge on both; towers T1 T2 (S) and T1 T3 (L); nano core v1: Nano USB front face at A -49.55, E 36.73.
+TEMPLATES = (
+    Template(
+        "s", "slice-S-v0", (9.1, 79.1), (-50.0, 50.0),
+        ((14.1, -45.0), (14.1, 45.0), (74.1, -45.0), (74.1, 45.0)), (-56.4, 56.4), (36.73, -49.55),
+    ),
+    Template(
+        "l", "slice-L-v0", (9.1, 109.1), (-50.0, 95.0),
+        ((14.1, -45.0), (14.1, 90.0), (104.1, -45.0), (104.1, 90.0)), (-56.4, 101.4), (36.73, -49.55),
+    ),
+)  # fmt: skip
+
+
+def _src(t, method, **params):
+    return build123d(MODELS, method=method, pattern=t.pattern, **params)
 
 
 def _tol(ext):
     return {"min": tuple(v - 0.05 for v in ext), "max": tuple(v + 0.05 for v in ext)}
 
 
-def s_tray():
-    t = Part("s-tray", _src("tray"))
-    t.watertight()
-    t.solid_count(1)
-    t.envelope(**_tol((E1 - SEAT, (RET_A[1] + 4.5) - (RET_A[0] - 4.5), CASE_N[1] - CASE_N[0])), id="size")
-    return t
+def tray(t):
+    p = Part(f"{t.key}-tray", _src(t, "tray"))
+    p.watertight()
+    p.solid_count(1)
+    p.envelope(**_tol((t.E1 - SEAT, (t.ret_A[1] + 4.5) - (t.ret_A[0] - 4.5), CASE_N[1] - CASE_N[0])), id="size")
+    return p
 
 
-def s_lid():
-    l = Part("s-lid", _src("lid"))
-    l.watertight()
-    l.solid_count(1)
-    l.envelope(**_tol((E1 - TONGUE["E_min"], A1 - A0, SPIGOT_TOP - CASE_N[0])), id="size")
-    return l
+def lid(t):
+    p = Part(f"{t.key}-lid", _src(t, "lid"))
+    p.watertight()
+    p.solid_count(1)
+    p.envelope(**_tol((t.E1 - TONGUE["E_min"], t.A1 - t.A0, SPIGOT_TOP - CASE_N[0])), id="size")
+    return p
 
 
-def s_panel():
-    pr = Part("s-panel", _src("panel"))
-    pr.watertight()
-    pr.solid_count(1)
+def panel(t):
+    p = Part(f"{t.key}-panel", _src(t, "panel"))
+    p.watertight()
+    p.solid_count(1)
     # E: strip end to the pull ridge; A: the fascia's back face, where the R5.3 corners have turned 3.3 in
     ext = (
-        E1 + FAS_T + BROW - PAN_E0,
-        (A1 - A0) - 2 * (R_FAR - (R_FAR**2 - (R_FAR - FAS_T) ** 2) ** 0.5),
+        t.E1 + FAS_T + BROW - t.pan_E0,
+        (t.A1 - t.A0) - 2 * (R_FAR - (R_FAR**2 - (R_FAR - FAS_T) ** 2) ** 0.5),
         CASE_N[1] - CASE_N[0],
     )
-    pr.envelope(**_tol(ext), id="size")
-    return pr
+    p.envelope(**_tol(ext), id="size")
+    return p
 
 
-def _assembly(bt, tag=""):
+def _assembly(t, bt, tag=""):
     dz = -(bt - CASE_T_NOM)
-    s = Part(f"s-assembly{tag}", _src("assembly", board_t=bt))
+    s = Part(f"{t.key}-assembly{tag}", _src(t, "assembly", board_t=bt))
     s.solid_count(3)
     s.envelope(max=(500, 500, THICK_MAX), id="thickness-N")
     s.keep_out(region.box(min=(-50, -100, ENV_N[1]), max=(200, 200, ENV_N[1] + 20)), shell=0.5, id="above-envelope")
@@ -119,14 +162,14 @@ def _assembly(bt, tag=""):
     s.keep_in(
         region.box(
             min=(TONGUE["E_min"] + 0.05, TONGUE["A"][0] + 0.1, CASE_N[0] + dz + 0.5),
-            max=(BOARD_E[0] - 0.35, TONGUE["A"][1] - 0.1, TONGUE["N"][1] + dz - 0.05),
+            max=(t.board_E[0] - 0.35, TONGUE["A"][1] - 0.1, TONGUE["N"][1] + dz - 0.05),
         ),
         shell=0.1,
         id="socket-tongue",
     )
     n = RET["point_N"]
     rh = EAR_HOLE / 2
-    for a in RET_A:
+    for a in t.ret_A:
         s.keep_out(
             region.cylinder(d=EAR_HOLE - 0.1, h=7.0, at=(SEAT - 1.0, a, n), axis="x"), shell=0.6, id=f"ear-hole@A{a}"
         )
@@ -154,11 +197,11 @@ def _assembly(bt, tag=""):
             id=f"pad-face-at-seat@A{a}",
         )
         s.keep_out(
-            region.cylinder(d=DRIVER_D, h=E1 + 30 - DRIVER_E0, at=(DRIVER_E0 + 0.01, a, n), axis="x"),
+            region.cylinder(d=DRIVER_D, h=t.E1 + 30 - DRIVER_E0, at=(DRIVER_E0 + 0.01, a, n), axis="x"),
             shell=0.5,
             id=f"driver-path@A{a}",
         )
-    for e, a in HOLES:
+    for e, a in t.holes:
         s.keep_out(
             region.cylinder(d=INSERT_HOLE - 0.1, h=INSERT_DEPTH - 0.05, at=(e, a, INSERT_TOP), axis="z"),
             shell=0.6,
@@ -192,16 +235,16 @@ def _assembly(bt, tag=""):
             shell=0.1,
             id=f"spigot@{e},{a}",
         )
-    for k, a in enumerate(OPEN_A):
+    for k, a in enumerate(t.open_A):
         sa = 1 if k else -1
         lo, hi = sorted((a + sa * 0.05, a + sa * 1.5))
         s.keep_in(
-            region.box(min=(OPEN_E0 + 1, lo, ROOF_IN - 2.0), max=(E1 - 1, hi, ROOF_IN - 0.5)),
+            region.box(min=(t.open_E0 + 1, lo, ROOF_IN - 2.0), max=(t.E1 - 1, hi, ROOF_IN - 0.5)),
             shell=0.1,
             id=f"tower@A{a:+.1f}",
         )
-    for e, a in HOLES:
-        if e < sum(BOARD_E) / 2:
+    for e, a in t.holes:
+        if e < sum(t.board_E) / 2:
             sa = 1 if a > 0 else -1
             lo, hi = sorted((a + sa * 4.6, a + sa * 4.9))
             s.keep_in(
@@ -211,20 +254,21 @@ def _assembly(bt, tag=""):
             )
     s.keep_out(
         region.box(
-            min=(E1 + 0.1, OPEN_A[0] + 0.5, BOARD_TOP + 0.5), max=(E1 + FAS_T - 0.1, OPEN_A[1] - 0.5, FAS_N0 - 0.2)
+            min=(t.E1 + 0.1, t.open_A[0] + 0.5, BOARD_TOP + 0.5),
+            max=(t.E1 + FAS_T - 0.1, t.open_A[1] - 0.5, FAS_N0 - 0.2),
         ),
         shell=0.7,
         id="wire-slot",
     )
-    ue, ua = USB
+    ue, ua = t.usb
     s.keep_out(
         region.box(
-            min=(ue - PLUG_W / 2, A0 - 1.0, BOARD_TOP + PLUG_Z[0]), max=(ue + PLUG_W / 2, ua, BOARD_TOP + PLUG_Z[1])
+            min=(ue - PLUG_W / 2, t.A0 - 1.0, BOARD_TOP + PLUG_Z[0]), max=(ue + PLUG_W / 2, ua, BOARD_TOP + PLUG_Z[1])
         ),
         shell=2.0,
         id="usb-plug",
     )
-    wa = (A0 + 0.05, A0 + WALL - 0.3)
+    wa = (t.A0 + 0.05, t.A0 + WALL - 0.3)
     for k, (el, eh) in enumerate(((-PLUG_W / 2 - 1.5, -PLUG_W / 2 - 0.8), (PLUG_W / 2 + 0.8, PLUG_W / 2 + 1.5))):
         s.keep_in(
             region.box(
@@ -240,11 +284,11 @@ def _assembly(bt, tag=""):
         shell=0.1,
         id="usb-port-top",
     )
-    se, sn = BOARD_E[0] + STATUS_X, (BOARD_TOP + STATUS_Z[0], BOARD_TOP + STATUS_Z[1])
+    se, sn = t.board_E[0] + STATUS_X, (BOARD_TOP + STATUS_Z[0], BOARD_TOP + STATUS_Z[1])
     s.keep_out(
         region.box(
-            min=(se - STATUS_W / 2 + 0.05, A0 - 1.0, sn[0] + 0.05),
-            max=(se + STATUS_W / 2 - 0.05, BOARD_A[0] + LED_FACE, sn[1] - 0.05),
+            min=(se - STATUS_W / 2 + 0.05, t.A0 - 1.0, sn[0] + 0.05),
+            max=(se + STATUS_W / 2 - 0.05, t.board_A[0] + LED_FACE, sn[1] - 0.05),
         ),
         shell=0.5,
         id="status-light-path",
@@ -263,107 +307,120 @@ def _assembly(bt, tag=""):
     return s
 
 
-def s_assembly():
+def assembly(t):
     """A board off the nominal 1.6: the lid follows its underside (1.67, the S template's board file)."""
-    return _assembly(1.67)
+    return _assembly(t, 1.67)
 
 
-def s_assembly_nominal():
+def assembly_nominal(t):
     """Nominal 1.6 board: change detector for the 29.6 policy thickness."""
-    s = _assembly(CASE_T_NOM, "-nominal")
+    s = _assembly(t, CASE_T_NOM, "-nominal")
     s.envelope(min=(1, 1, 29.55), max=(500, 500, 29.65), id="nominal-29.6")
     return s
 
 
-def s_assembly_tmax():
+def assembly_tmax(t):
     """Thickest board the interface allows: still inside the slot envelope."""
-    return _assembly(T_RANGE[1], "-tmax")
+    return _assembly(t, T_RANGE[1], "-tmax")
 
 
-def _empty(name, method, **kw):
-    pr = Part(name, _src(method, **kw))
-    pr.empty()
-    return pr
+def _empty(t, name, method, **kw):
+    p = Part(f"{t.key}-{name}", _src(t, method, **kw))
+    p.empty()
+    return p
 
 
-def s_probe_parts():
+def probe_parts(t):
     """Tray vs lid moved 0.15 toward the tray, at the thinnest board in the interface range."""
-    return _empty("s-probe-parts", "probe_parts", board_t=T_RANGE[0])
+    return _empty(t, "probe-parts", "probe_parts", board_t=T_RANGE[0])
 
 
-def s_probe_below_seat():
-    return _empty("s-probe-below-seat", "probe_below_seat")
+def probe_below_seat(t):
+    return _empty(t, "probe-below-seat", "probe_below_seat")
 
 
-def s_panel_swept():
+def panel_swept(t):
     """The panel at every 2 mm of its pull: inside the slot envelope and out of the ear-screw driver paths."""
-    s = Part("s-panel-swept", _src("panel_swept"))
+    s = Part(f"{t.key}-panel-swept", _src(t, "panel_swept"))
     s.keep_out(region.box(min=(-50, -100, ENV_N[1]), max=(250, 200, ENV_N[1] + 20)), shell=0.5, id="above-envelope")
     s.keep_out(region.box(min=(-50, -100, ENV_N[0] - 20), max=(250, 200, ENV_N[0])), shell=0.5, id="below-envelope")
-    for a in RET_A:
+    for a in t.ret_A:
         s.keep_out(
-            region.cylinder(d=DRIVER_D, h=E1 + 40 - DRIVER_E0, at=(DRIVER_E0 + 0.01, a, RET["point_N"]), axis="x"),
+            region.cylinder(d=DRIVER_D, h=t.E1 + 40 - DRIVER_E0, at=(DRIVER_E0 + 0.01, a, RET["point_N"]), axis="x"),
             shell=4.0,
             id=f"driver-path@A{a}",
         )
     return s
 
 
-def s_probe_panel_closed():
+def probe_panel_closed(t):
     """Closed, bump in its notch: no contact with the tray."""
-    return _empty("s-probe-panel-closed", "probe_panel_closed")
+    return _empty(t, "probe-panel-closed", "probe_panel_closed")
 
 
-def s_probe_panel_lid():
+def probe_panel_lid(t):
     """Fascia corner legs against the lid, at the thinnest board (the lid sits highest)."""
-    return _empty("s-probe-panel-lid", "probe_panel_lid", board_t=T_RANGE[0])
+    return _empty(t, "probe-panel-lid", "probe_panel_lid", board_t=T_RANGE[0])
 
 
-def s_probe_panel_slide():
+def probe_panel_slide(t):
     """The panel without its bumps, at every 1 mm of the pull: the tongues run free in the grooves."""
-    return _empty("s-probe-panel-slide", "probe_panel_slide")
+    return _empty(t, "probe-panel-slide", "probe_panel_slide")
 
 
-def s_probe_panel_shift():
+def probe_panel_shift(t):
     """Panel (no bumps) moved 0.15 each way in A and N: still clear."""
-    return _empty("s-probe-panel-shift", "probe_panel_shift", shift=0.15)
+    return _empty(t, "probe-panel-shift", "probe_panel_shift", shift=0.15)
 
 
-def s_probe_panel_locate_A():
+def probe_panel_locate_A(t):
     """Panel moved 0.4 in +A hits the tower: the grooves locate it."""
-    pr = Part("s-probe-panel-locate-A", _src("probe_panel_locate", dA=0.4))
-    pr.volume(min=0.01)
-    return pr
+    p = Part(f"{t.key}-probe-panel-locate-A", _src(t, "probe_panel_locate", dA=0.4))
+    p.volume(min=0.01)
+    return p
 
 
-def s_probe_panel_locate_N():
+def probe_panel_locate_N(t):
     """Panel moved 0.4 in +N hits the groove: located in N too."""
-    pr = Part("s-probe-panel-locate-N", _src("probe_panel_locate", dN=0.4))
-    pr.volume(min=0.01)
-    return pr
+    p = Part(f"{t.key}-probe-panel-locate-N", _src(t, "probe_panel_locate", dN=0.4))
+    p.volume(min=0.01)
+    return p
 
 
-def s_probe_detent():
+def probe_detent(t):
     """Pulled 3.0, the +A bump presses into the groove wall: the finger deflection that holds the panel shut."""
-    pr = Part("s-probe-detent", _src("probe_detent", pull=3.0))
-    pr.envelope(min=(0.3, 0.45, 0.3), max=(5.0, 0.85, 2.0), id="bump-interference")
-    return pr
+    p = Part(f"{t.key}-probe-detent", _src(t, "probe_detent", pull=3.0))
+    p.envelope(min=(0.3, 0.45, 0.3), max=(5.0, 0.85, 2.0), id="bump-interference")
+    return p
 
 
-def s_usb_plug():
-    pr = Part("s-usb-plug", _src("usb_plugs"))
-    pr.watertight()
-    pr.solid_count(1)
-    return pr
+def usb_plug(t):
+    p = Part(f"{t.key}-usb-plug", _src(t, "usb_plugs"))
+    p.watertight()
+    p.solid_count(1)
+    return p
 
 
-def s_probe_plug_tray():
+def probe_plug_tray(t):
     """The plug seated (0.02 off the outer face) does not enter the tray: arms clear the port, hooks behind the wall."""
-    return _empty("s-probe-plug-tray", "probe_plug_tray")
+    return _empty(t, "probe-plug-tray", "probe_plug_tray")
 
 
-def s_probe_plug_pulled():
+def probe_plug_pulled(t):
     """Pulled 0.3 out, both hooks meet the inner wall face more than 0.1 past the port edge: the plug is retained."""
-    pr = Part("s-probe-plug-pulled", _src("probe_plug_pulled"))
-    pr.envelope(min=(10.0, 0.05, 5.0), id="both-hooks-catch")
-    return pr
+    p = Part(f"{t.key}-probe-plug-pulled", _src(t, "probe_plug_pulled"))
+    p.envelope(min=(10.0, 0.05, 5.0), id="both-hooks-catch")
+    return p
+
+
+CHECKS = (
+    tray, lid, panel, assembly, assembly_nominal, assembly_tmax, probe_parts, probe_below_seat, panel_swept,
+    probe_panel_closed, probe_panel_lid, probe_panel_slide, probe_panel_shift, probe_panel_locate_A,
+    probe_panel_locate_N, probe_detent, usb_plug, probe_plug_tray, probe_plug_pulled,
+)  # fmt: skip
+TARGETS = []
+for _t in TEMPLATES:
+    for _c in CHECKS:
+        _name = f"{_t.key}_{_c.__name__}"
+        globals()[_name] = lambda c=_c, t=_t: c(t)
+        TARGETS.append(_name)

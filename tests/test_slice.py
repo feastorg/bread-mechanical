@@ -125,8 +125,14 @@ def test_a_template_the_case_cannot_make_is_refused():
     assert "neither long wall" in _reasons(TEMPLATE, formats=f)[0]
 
 
-def test_an_unchecked_format_is_refused():
+def test_an_unchecked_format_is_refused(monkeypatch):
+    monkeypatch.setattr("bread_case.slice.CHECKED_FORMATS", frozenset({"slice-S-v0"}))
     assert "not checked yet" in _reasons(_with(mounting={"pattern": "slice-L-v0"}))[0]
+
+
+def test_an_l_board_gets_the_l_template():
+    p = plan(FORMATS, _with(mounting={"pattern": "slice-L-v0"}), [])
+    assert (p.params.board_E, p.params.board_A, p.params.ret_A) == ([9.1, 109.1], [-50.0, 95.0], [-56.4, 101.4])
 
 
 def test_a_board_thickness_outside_the_interface_is_refused():
