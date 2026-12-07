@@ -52,7 +52,7 @@ def board(*extra):
             fp("J1", "PinSocket_1x10_P2.54mm_Horizontal", -6.9, 37.0, 4.6, 63.0),
             fp("A1", "Arduino_Nano_Headers", 18.0, -2.0, 38.0, 45.0, x=20.01, y=42.36),
             fp("U1", "SOIC-8", 30.0, 60.0, 36.0, 66.0),
-            fp("H1", "MountingHole_5mm", 0.0, 0.0, 10.0, 10.0),
+            {**fp("H1", "MountingHole_5mm", 0.0, 0.0, 10.0, 10.0), "placed": False},  # as KiCad marks a hole
             *extra,
         ],
     }

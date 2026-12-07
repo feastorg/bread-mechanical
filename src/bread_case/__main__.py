@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR CERN-OHL-S-2.0
-"""Build a Slice's case: python -m bread_case build --formats F --slice-yaml S --findings J [--geometry G] --out DIR
+"""Build a Slice's case:
+python -m bread_case build --formats F --slice-yaml S --findings J [--geometry G [--board-step B]] --out DIR
 
 Writes one STL per part into DIR, in the slot frame (not print orientation), and case.json: the plan's inputs
 and parameters, or the reasons the board gets no case. With --geometry (the format check's board geometry), each of
-the board's parts is checked against the case first. Exit 0 built, 1 no case, 2 bad input or a failed check.
+the board's parts is checked against the case first. With --board-step (the board exported as STEP with its 3D models),
+each part is also checked by its height, measured from its model or declared in slice.yaml hardware.heights, and
+case.json lists the parts with neither. Exit 0 built, 1 no case, 2 bad input or a failed check.
 """
 
 import argparse
@@ -15,6 +18,7 @@ from pathlib import Path
 import yaml
 from build123d import export_stl
 
+from . import heights as hts
 from .slice import BadInput, NoCase, build_slice
 
 
@@ -26,8 +30,11 @@ def main(argv=None):
     b.add_argument("--slice-yaml", required=True, type=Path, help="the Slice's slice.yaml")
     b.add_argument("--findings", required=True, type=Path, help="the format check's findings, a JSON list")
     b.add_argument("--geometry", type=Path, help="the board's geometry from the format check: probe the board's parts")
+    b.add_argument("--board-step", type=Path, help="the board's STEP export with its 3D models: check part heights")
     b.add_argument("--out", required=True, type=Path, help="an empty or new directory for the STLs and case.json")
     a = ap.parse_args(argv)
+    if a.board_step and not a.geometry:
+        ap.error("--board-step needs --geometry")
     try:
         formats = yaml.safe_load(a.formats.read_text())
         manifest = yaml.safe_load(a.slice_yaml.read_text())
@@ -39,8 +46,25 @@ def main(argv=None):
     if a.out.exists() and (not a.out.is_dir() or any(a.out.iterdir())):
         print(f"bread_case: {a.out} is not an empty directory", file=sys.stderr)
         return 2
+    measured, orphans, declared, heights = {}, [], {}, None
     try:
-        plan, parts = build_slice(formats, manifest, findings, geometry)
+        declared = hts.declared(manifest)
+        if geometry is not None:
+            unknown = sorted(set(declared) - {f["ref"] for f in geometry.get("fps", [])})
+            if unknown:
+                raise ValueError(f"hardware.heights names {', '.join(unknown)}, which the board has no part for")
+        if a.board_step:
+            measured, orphans = hts.measure(a.board_step, geometry)
+        if geometry is not None:
+            # the taller of the model and the declaration: a stale or short declaration never hides a model
+            heights = {ref: h for ref, (_, h, _) in measured.items()}
+            for ref, h in declared.items():
+                heights[ref] = max(h, heights.get(ref, 0.0))
+    except (OSError, TypeError, ValueError) as e:
+        print(f"bread_case: {e}", file=sys.stderr)
+        return 2
+    try:
+        plan, parts = build_slice(formats, manifest, findings, geometry, heights)
     except (BadInput, RuntimeError) as e:
         print(f"bread_case: {e}", file=sys.stderr)
         return 2
@@ -61,8 +85,20 @@ def main(argv=None):
         "board_t": plan.board_t,
         "params": asdict(plan.params),
         "board_probed": geometry is not None,
-        "height_checked": False,  # parts are probed by footprint to the roof, not by height (#40)
     }
+    if geometry is not None:
+        unmeasured = [r for r in hts.bodies(geometry) if r not in (heights or {})]
+        report["heights"] = {
+            "measured": {r: h for r, (_, h, _) in sorted(measured.items())},
+            "declared": dict(sorted(declared.items())),
+            "unmeasured": unmeasured,
+            "unmatched_models": orphans,
+        }
+    # every part with a body has a height, measured or declared, and every model is on a part: none can stand past
+    # the roof unseen
+    report["height_checked"] = (
+        bool(a.board_step) and not report["heights"]["unmeasured"] and not report["heights"]["unmatched_models"]
+    )
     written = []
     try:
         a.out.mkdir(parents=True, exist_ok=True)
