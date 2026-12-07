@@ -30,7 +30,7 @@ from bread_case.params import template
 
 ROOT = Path(__file__).resolve().parent.parent
 SCAD = ROOT / "slice-case/design/synth/case.scad"
-FORMATS = ROOT / "tests/data/bread-infra-v1.5.1-formats.yaml"
+FORMATS = ROOT / "tests/data/bread-infra-v1.6.0-formats.yaml"
 DENSITY = 4.0  # samples per mm2 of surface, on each mesh
 SEED = 1
 CHUNK = 2000

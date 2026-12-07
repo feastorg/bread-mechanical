@@ -14,7 +14,7 @@ from pathlib import Path
 import yaml
 from build123d import export_stl
 
-from .slice import NoCase, build_slice
+from .slice import BadInput, NoCase, build_slice
 
 
 def main(argv=None):
@@ -24,7 +24,7 @@ def main(argv=None):
     b.add_argument("--formats", required=True, type=Path, help="bread-infra spec/slice/formats.yaml")
     b.add_argument("--slice-yaml", required=True, type=Path, help="the Slice's slice.yaml")
     b.add_argument("--findings", required=True, type=Path, help="the format check's findings, a JSON list")
-    b.add_argument("--out", required=True, type=Path, help="directory for the STLs and case.json")
+    b.add_argument("--out", required=True, type=Path, help="an empty or new directory for the STLs and case.json")
     a = ap.parse_args(argv)
     try:
         formats = yaml.safe_load(a.formats.read_text())
@@ -33,15 +33,24 @@ def main(argv=None):
     except (OSError, ValueError, yaml.YAMLError) as e:
         print(f"bread_case: {e}", file=sys.stderr)
         return 2
-    a.out.mkdir(parents=True, exist_ok=True)
+    if a.out.exists() and (not a.out.is_dir() or any(a.out.iterdir())):
+        print(f"bread_case: {a.out} is not an empty directory", file=sys.stderr)
+        return 2
     try:
         plan, parts = build_slice(formats, manifest, findings)
+    except BadInput as e:
+        print(f"bread_case: {e}", file=sys.stderr)
+        return 2
     except NoCase as e:
+        a.out.mkdir(parents=True, exist_ok=True)
         (a.out / "case.json").write_text(json.dumps({"case": None, "reasons": e.reasons}, indent=1) + "\n")
         print("no case:", *e.reasons, sep="\n  ", file=sys.stderr)
         return 1
+    a.out.mkdir(parents=True, exist_ok=True)
     for name, shape in parts.items():
-        export_stl(shape, str(a.out / f"{name}.stl"), tolerance=0.01, angular_tolerance=0.1)
+        if not export_stl(shape, str(a.out / f"{name}.stl"), tolerance=0.01, angular_tolerance=0.1):
+            print(f"bread_case: could not write {name}.stl", file=sys.stderr)
+            return 2
     report = {
         "case": sorted(parts),
         "pattern": plan.pattern,

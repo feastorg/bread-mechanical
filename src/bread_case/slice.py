@@ -2,15 +2,16 @@
 """A Slice's case from its own data: the format table, its slice.yaml and the format check's findings.
 
 The caller (bread-infra's build-case workflow) runs the format check on the board and passes its findings in:
-this package reads no board file and imports nothing from bread-infra. Which findings the case is built around,
-and the case's answer to each, is the case's knowledge and lives here.
+this package reads no board file and imports nothing from bread-infra. The findings must come from a check that
+ran; one that skipped the board (no single board file, no format entry) is the caller's to refuse. Which findings
+the case is built around, and the case's answer to each, is the case's knowledge and lives here.
 """
 
 import re
 from dataclasses import dataclass
 
 from . import case
-from .params import Params, template
+from .params import CASE_FORMATS, IFACE, Params, template
 
 # Format-check findings the case is built around. An unexcepted one blocks the case: the board is to be fixed, or
 # the deviation declared in slice.yaml hardware.exceptions. An excepted one needs a response below. Every other
@@ -28,8 +29,14 @@ CASE_ITEMS = frozenset(
         "zones.corner_towers",
     }
 )
+# The USB port is placed from the core's MCU, so where the case has MCU access a moved MCU is a case item too.
+# The status window is placed from the core's LED and does not follow a moved one yet (bread-mechanical#25).
+MCU_ITEM = "core.mcu"
 # Excepted findings the library answers. None yet: each response comes with its own test (bread-mechanical#22).
 RESPONSES: dict = {}
+# Formats whose case is checked (tests/contract). The L case follows with bread-mechanical#30.
+CHECKED_FORMATS = frozenset({"slice-S-v0"})
+T_RANGE = IFACE["slice_side_datums"]["board_thickness_range"]
 
 
 class NoCase(Exception):
@@ -38,6 +45,10 @@ class NoCase(Exception):
     def __init__(self, reasons):
         self.reasons = list(reasons)
         super().__init__("; ".join(self.reasons))
+
+
+class BadInput(ValueError):
+    """The slice.yaml or the findings are not in the shape this reads."""
 
 
 @dataclass
@@ -50,33 +61,61 @@ class Plan:
 
 
 def _thickness(value) -> float:
-    m = re.fullmatch(r"\s*([\d.]+)\s*(mm)?\s*", str(value))
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*(?:mm)?\s*", str(value))
     if not m:
-        raise NoCase([f"hardware.pcb.thickness {value!r} is not a thickness in mm"])
+        raise BadInput(f"hardware.pcb.thickness {value!r} is not a thickness in mm")
     return float(m.group(1))
 
 
+def _findings(findings) -> list[dict]:
+    if not isinstance(findings, list) or not all(
+        isinstance(f, dict) and all(isinstance(f.get(k), str) for k in ("item", "level", "msg")) for f in findings
+    ):
+        raise BadInput("findings must be a list of {item, level, msg} strings, as the format check gives them")
+    return findings
+
+
+def _section(d, key):
+    v = d.get(key) if isinstance(d, dict) else None
+    if v is None:
+        return {}
+    if not isinstance(v, dict):
+        raise BadInput(f"{key} is not a mapping")
+    return v
+
+
 def plan(formats: dict, manifest: dict, findings: list[dict]) -> Plan:
-    """What the case is for this board, or NoCase with every reason it gets none.
+    """What the case is for this board. Raises NoCase with every reason it gets none, or BadInput.
 
     formats: bread-infra's spec/slice/formats.yaml, parsed. manifest: the Slice's slice.yaml, parsed.
     findings: the format check's findings for the board, each {item, level, msg}."""
-    hw = manifest.get("hardware") or {}
-    pattern = (hw.get("mounting") or {}).get("pattern")
+    if not isinstance(manifest, dict):
+        raise BadInput("slice.yaml is not a mapping")
+    hw = _section(manifest, "hardware")
+    findings = _findings(findings)
+    pattern = _section(hw, "mounting").get("pattern")
     if not pattern:
         raise NoCase(["hardware.mounting.pattern is not set: the board meets no format"])
+    form_factor = _section(hw, "mcu").get("form_factor")
+    core = hw.get("core", "v0")
+    board_t = _thickness(_section(hw, "pcb").get("thickness", "1.6mm"))
+
     reasons = []
+    if pattern not in CHECKED_FORMATS:
+        reasons.append(f"{pattern}: the library's case for this format is not checked yet")
+    if not T_RANGE[0] <= board_t <= T_RANGE[1]:
+        reasons.append(f"board thickness {board_t} is outside the slot interface's {T_RANGE[0]}..{T_RANGE[1]}")
+    if _section(_section(hw, "enclosure"), "modifiers"):
+        reasons.append("hardware.enclosure.modifiers: the library does not apply modifiers")
+    items = CASE_ITEMS | ({MCU_ITEM} if form_factor in (CASE_FORMATS.get("mcu_access") or {}) else set())
     for f in findings:
         item = f["item"].split(":")[0]
-        if item not in CASE_ITEMS:
+        if item not in items:
             continue
         if f["level"] == "finding":
             reasons.append(f"{f['item']} ({f['msg']}): fix the board, or declare it in slice.yaml hardware.exceptions")
         elif f["level"] == "excepted" and item not in RESPONSES:
             reasons.append(f"{f['item']}: excepted, but the case has no response to it yet")
-    form_factor = (hw.get("mcu") or {}).get("form_factor")
-    core = hw.get("core", "v0")
-    board_t = _thickness((hw.get("pcb") or {}).get("thickness", "1.6mm"))
     try:
         params = template(formats, pattern, form_factor, core=core, board_t=board_t)
     except ValueError as e:
@@ -88,6 +127,6 @@ def plan(formats: dict, manifest: dict, findings: list[dict]) -> Plan:
 
 
 def build_slice(formats: dict, manifest: dict, findings: list[dict]) -> tuple[Plan, dict]:
-    """The board's plan and its case parts, in the slot frame. Raises NoCase."""
+    """The board's plan and its case parts, in the slot frame. Raises NoCase or BadInput."""
     p = plan(formats, manifest, findings)
     return p, case.build(p.params)

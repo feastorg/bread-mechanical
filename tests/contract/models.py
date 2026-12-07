@@ -12,7 +12,7 @@ from build123d import Compound, Part, Pos
 from bread_case import case
 from bread_case.params import template
 
-FORMATS = yaml.safe_load((Path(__file__).parent.parent / "data" / "bread-infra-v1.5.1-formats.yaml").read_text())
+FORMATS = yaml.safe_load((Path(__file__).parent.parent / "data" / "bread-infra-v1.6.0-formats.yaml").read_text())
 STOP_GAP = 0.02  # the panel this short of its stop: a face contact would fuse the parts
 
 
