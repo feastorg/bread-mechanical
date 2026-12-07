@@ -114,6 +114,14 @@ def test_the_build_reports_heights_and_says_when_every_part_has_one(tmp_path):
     assert report["heights"]["unmeasured"] == [] and report["height_checked"] is True
 
 
+def test_a_model_on_no_part_leaves_heights_unchecked(tmp_path):
+    s = step(tmp_path, ("SOIC-8", 30.5, 60.5, 35.5, 65.5, 1.51, 3.26), ("stray", 60.0, 80.0, 61.0, 81.0, 1.51, 40.0))
+    m = {"hardware": {**MANIFEST["hardware"], "heights": {"A1": 20.8}}}
+    assert _run(tmp_path, m, board(), "--board-step", str(s)) == 0
+    report = json.loads((tmp_path / "out" / "case.json").read_text())
+    assert report["heights"]["unmatched_models"] == ["stray at x 60.5, y 80.5"] and report["height_checked"] is False
+
+
 def test_a_part_with_no_height_leaves_heights_unchecked(tmp_path):
     s = step(tmp_path)
     assert _run(tmp_path, MANIFEST, board(), "--board-step", str(s)) == 0

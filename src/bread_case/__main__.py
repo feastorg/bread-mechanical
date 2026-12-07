@@ -91,8 +91,11 @@ def main(argv=None):
             "unmeasured": unmeasured,
             "unmatched_models": orphans,
         }
-    # every part with a body has a height, measured or declared: none can stand past the roof unseen
-    report["height_checked"] = bool(a.board_step) and not report["heights"]["unmeasured"]
+    # every part with a body has a height, measured or declared, and every model is on a part: none can stand past
+    # the roof unseen
+    report["height_checked"] = (
+        bool(a.board_step) and not report["heights"]["unmeasured"] and not report["heights"]["unmatched_models"]
+    )
     written = []
     try:
         a.out.mkdir(parents=True, exist_ok=True)
