@@ -35,7 +35,7 @@ test:
 
 # The partspec contract (tests/contract/spec.py): every s_* target
 contract:
-    uv run partspec check $(uv run python -c "import ast; print(' '.join('tests/contract/spec.py:' + n.name for n in ast.parse(open('tests/contract/spec.py').read()).body if isinstance(n, ast.FunctionDef) and n.name.startswith('s_')))") --quiet
+    uv run partspec check $(uv run python -c "import ast; print(' '.join('tests/contract/spec.py:' + n.name for n in ast.parse(open('tests/contract/spec.py').read()).body if isinstance(n, ast.FunctionDef) and n.name.startswith('s_')))")
 
 # Compare the library's parts with the OpenSCAD case (needs openscad; local only, until #32)
 parity *args:

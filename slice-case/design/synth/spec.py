@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR CERN-OHL-S-2.0
 """partspec contract for the slice case: tray + lid + sliding front panel (case.scad, panel.scad).
 
-Parameters come from resolved/<slice>.json (tools/resolve.py: formats.yaml + slot-interface-v1.1.json
+Parameters come from resolved/<slice>.json (tools/resolve.py: bread-infra formats.yaml + case-formats.yaml + slot-interface-v1.1.json
 + slice.yaml + modifiers + legends). The board probe and the board thickness come from the slice's .kicad_pcb.
 World frame = slot frame: x = E, y = A, z = N.
 

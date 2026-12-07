@@ -76,6 +76,8 @@ def template(
     towers = IFACE["retention"]["towers"]
     ret_A = [towers[t] for t in CASE_FORMATS["formats"][pattern]["towers"]]
 
+    if core not in formats.get("core_versions", {}):
+        raise ValueError(f"no core version {core!r} in the format table")
     led = formats["core_versions"][core]["led"]
     usb_ports = []
     acc = (CASE_FORMATS.get("mcu_access") or {}).get(form_factor)
@@ -97,7 +99,9 @@ def template(
         tol = math.sin(math.radians(core_parts.get("tolerance", {}).get("rot", 0.1)))
         if abs(dx) > tol + 1e-12:
             raise ValueError(f"{pattern} {form_factor}: MCU USB faces neither long wall (rot {rot})")
-        wall = "-A" if dy < 0 else "+A"
+        if dy > 0:  # the plug and the status window are on -A; a +A port would have no cover
+            raise ValueError(f"{pattern} {form_factor}: MCU USB faces +A; the case has its USB port on -A only")
+        wall = "-A"
         e = E(ux)
         step = acc["e_round"]
         usb_ports.append(

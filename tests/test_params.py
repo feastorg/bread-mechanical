@@ -61,11 +61,16 @@ def test_rotation_within_the_format_tolerance():
         template(f, "slice-S-v0", "nano")
 
 
-def test_turned_round_faces_the_other_wall():
+def test_usb_facing_plus_a_is_refused():
     f = copy.deepcopy(FORMATS)
     f["formats"]["slice-S-v0"]["cores"]["nano"]["parts"]["mcu"]["at"][2] = 180
-    # the receptacle now 7.62 the other way from the footprint origin: 9.1 + 20.01 - 7.62
-    assert template(f, "slice-S-v0", "nano").usb_ports[0][:2] == ["+A", 21.5]
+    with pytest.raises(ValueError, match="faces \\+A"):
+        template(f, "slice-S-v0", "nano")
+
+
+def test_unknown_core_version_is_refused():
+    with pytest.raises(ValueError, match="no core version 'v9'"):
+        template(FORMATS, "slice-S-v0", "nano", core="v9")
 
 
 def test_back_side_mcu_is_refused():

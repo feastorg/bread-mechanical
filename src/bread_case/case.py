@@ -193,7 +193,6 @@ def plan2d(c: Case):
 
 
 CHAMFER_SHORT = 0.001
-FUZZ = 1e-5  # mm: fuzzy-boolean tolerance where faces are coplanar by design
 
 
 def _frustum(plan, z_full, z_in, c):
@@ -206,8 +205,9 @@ def shell(c: Case, n0, n1, c0, c1, e0, e1):
     """The plan as a prism n0..n1 with 45 deg chamfers c0 (at n0) and c1 (at n1), cut to E e0..e1."""
     plan = plan2d(c)
     parts = [extrude(Plane.XY.offset(n0 + c0) * plan, n1 - n0 - c0 - c1)]
-    # A chamfer as wide as a corner radius (C_PART and C_ROOF on R_BUS) shrinks that corner to a point, which
-    # OCCT's 2D offset refuses: the chamfer stops CHAMFER_SHORT short of its width there, a 0.001 radius left.
+    # A chamfer as wide as a corner radius (C_PART and C_ROOF on R_BUS) shrinks that corner to a point. OCCT
+    # builds that as a valid solid but the wrong one (the tray comes out 10.7 mm3 off), so the chamfer stops
+    # CHAMFER_SHORT short of its width, leaving a 0.001 radius there.
     if c0:
         parts.append(_frustum(plan, n0 + c0, n0, c0))
     if c1:
@@ -306,9 +306,9 @@ def tray(p: Params):
     for e, a in p.holes:
         t += zcyl(e, a, p.board_top_N, c.roof_in + EPS, BOSS_D)
     for a in p.ret_A:
-        # the flange's bus-end face is coplanar with the shell's; an exact fuse leaves the shell's chamfer seams
-        # there bounded by one face (not manifold), a fuzzy one merges them and changes no volume
-        t = t.fuse(flange(c, a), tol=FUZZ)
+        # fuse(), not +: the flange's bus-end face is coplanar with the shell's, and Part's + there leaves the
+        # shell's chamfer seams bounded by one face (not manifold); fuse() does not
+        t = t.fuse(flange(c, a))
         t += xcyl(p.seat_E, c.case_E0 + EPS, a, p.ret_N, PAD_D)
     t -= box(
         (c.case_E0 - 1, p.win_E_max), (-p.win_A - WIN_CLEAR, p.win_A + WIN_CLEAR), (c.rim_N - 1, p.win_N[1] + WIN_CLEAR)
