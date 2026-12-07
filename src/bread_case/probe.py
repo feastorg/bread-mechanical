@@ -10,7 +10,8 @@ places it, by its own bus row, and stands for:
 - each courtyard loop as a prism on its own side (bread-infra loop_sides): a top-side loop from the board up to the
   roof, a bottom-side one down to the lid, both 0.02 short of the board so a part's own board contact is not a
   clash. A top-side part's back courtyard (a carrier, an edge-mount jack) is probed under the board;
-- each through-hole part's leads, the box of its through-hole pads (tht_box), LEAD_TAIL out of the far side;
+- each through-hole part's leads, the box of its through-hole pads (tht_box), LEAD_TAIL out of the far side. Leads
+  are assumed trimmed: one left longer than the gap to the lid floor (about 3.2) is not seen;
 - the Nano as its module and USB receptacle (its courtyard runs past the board edge where its USB is at the edge):
   the module 17.78 wide from 2.54 to 45.72 behind the USB face, to the roof; the receptacle 7.62 wide and 10.16
   deep, 4.1 to 16.6 above the board (a soldered Nano's receptacle bottom to a socketed one's top).
@@ -37,7 +38,7 @@ SKIN = 0.02  # mm prisms stop short of the board and the roof
 MIN_CLASH = 1e-3  # mm3 of overlap that counts as a clash
 SKIP = ("MountingHole",)  # footprints that are holes, not parts: the case's bosses go through them
 NANO = ("Arduino_Nano",)  # probed as module and receptacle
-LEAD_TAIL = 2.5  # mm a through-hole lead may stand out of the far side: J-STD-001's maximum protrusion, class 1 and 2
+LEAD_TAIL = 2.5  # mm a through-hole lead stands out of the far side, trimmed to the IPC class 2 limit (IPC-A-610)
 
 
 def _hull(points):
@@ -159,6 +160,8 @@ def board_parts(p: Params, geometry: dict):
     out.append(("bus socket body", case.box(sb["E"], sb["A"], (sb["N"][0] + SKIN, sb["N"][1]))))
 
     for fp in geometry.get("fps", []):
+        if "loop_sides" not in fp or "tht_box" not in fp:
+            raise ValueError(f"{fp.get('ref')}: no loop_sides or tht_box: geometry from a check older than this probe")
         lib = fp.get("lib", "")
         if lib.startswith(SKIP):
             continue

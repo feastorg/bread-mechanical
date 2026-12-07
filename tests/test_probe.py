@@ -140,6 +140,15 @@ def test_geometry_without_loop_sides_is_bad_input():
         build_slice(FORMATS, MANIFEST, [], g)
 
 
+def test_old_geometry_is_bad_input_even_where_no_part_has_loops():
+    g = copy.deepcopy(board())
+    g["fps"] = [f for f in g["fps"] if f["ref"] in ("J1", "H1")]  # only parts the probe skips or models itself
+    for f in g["fps"]:
+        del f["loop_sides"], f["tht_box"]
+    with pytest.raises(BadInput):
+        build_slice(FORMATS, MANIFEST, [], g)
+
+
 def test_build_slice_refuses_a_board_that_does_not_fit():
     with pytest.raises(NoCase, match="J9"):
         build_slice(FORMATS, MANIFEST, [], board(fp("J9", "TerminalBlock", 62.0, 1.0, 69.0, 9.0)))
