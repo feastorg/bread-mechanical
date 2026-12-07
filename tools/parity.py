@@ -7,10 +7,13 @@ Both are built from one Params: a format's template and core (default slice-S-v0
 formats in tests/data.
 Points are sampled over each part's surface, DENSITY per mm2, on both meshes, and each point's distance to the
 other mesh's surface is measured. Facet error (OpenSCAD draws a d9 circle as a 48-gon: 0.0096 short at a flat)
-stays under 0.02 almost everywhere; a moved face shows its full offset over its whole area. The points further than
---max-dist are grouped into patches (points within LINK of each other); a part fails when any one patch is larger
-than MAX_AREA. A few isolated points sit further where an outline runs nearly tangent to a faceted arc: the flange
-plan at E 7.0 beside each ear pad, up to 0.097 over at most 1.5 mm2 per ear.
+stays under 0.02 almost everywhere; a moved face shows its full offset over its whole area. A part fails when the
+area further than --max-dist adds up to more than MAX_AREA, or when any point is further than CEILING.
+
+One place is left out of the area sum: the flange plan at E 7.0 beside each ear pad (EAR_BOX), where the outline runs
+nearly tangent to OpenSCAD's 24-gon R1.5 corner and a few points sit up to 0.097 off, up to 1.5 mm2 per part. The
+CEILING still applies there, so a real change at the ear pads fails. A small face moved by 0.2 (a finger slot's end)
+is caught by both rules.
 Needs openscad on PATH. Kept until the OpenSCAD case is deleted (#32).
 """
 
@@ -25,8 +28,6 @@ import numpy as np
 import trimesh
 import yaml
 from build123d import export_stl
-from scipy.sparse.csgraph import connected_components
-from scipy.spatial import cKDTree
 from trimesh.proximity import ProximityQuery
 
 from bread_case import case
@@ -39,8 +40,9 @@ DENSITY = 4.0  # samples per mm2 of surface, on each mesh
 SEED = 1
 CHUNK = 2000
 MAX_EDGE = 1.0  # mm
-MAX_AREA = 2.0  # mm2: the largest patch further than --max-dist a part may have
-LINK = 1.0  # mm: far points this close belong to one patch (samples are about 0.5 apart)
+MAX_AREA = 2.0  # mm2 of surface further than --max-dist a part may have, outside EAR_BOX
+CEILING = 0.15  # mm: no point anywhere may be further (clean runs reach 0.097, in EAR_BOX)
+EAR_BOX = (0.05, 5.5)  # mm: half-width in E around the flange face (case_E0) and in A, N around each ear pad
 
 
 def scad_value(v):
@@ -72,12 +74,14 @@ def far_points(src, dst):
     return dist, pts
 
 
-def patches(points, dists):
-    """The far points grouped into connected patches, largest first."""
-    graph = cKDTree(points).sparse_distance_matrix(cKDTree(points), LINK)
-    n, label = connected_components(graph, directed=False)
-    groups = [(points[label == k], dists[label == k]) for k in range(n)]
-    return sorted(groups, key=lambda g: -len(g[0]))
+def at_ear(points, params):
+    """Which points lie on the flange face beside an ear pad (EAR_BOX)."""
+    e0 = params.seat_E + 0.3  # case_E0
+    near = np.abs(points[:, 0] - e0) <= EAR_BOX[0]
+    beside = np.zeros(len(points), bool)
+    for a in params.ret_A:
+        beside |= (np.abs(points[:, 1] - a) <= EAR_BOX[1]) & (np.abs(points[:, 2] - params.ret_N) <= EAR_BOX[1])
+    return near & beside
 
 
 PARTS = (
@@ -120,15 +124,16 @@ def main():
             far = d > a.max_dist
             if not far.any():
                 continue
-            for q, dq in patches(p[far], d[far]):
-                area = len(q) / DENSITY
-                fail = area > MAX_AREA
-                bad += fail
-                print(
-                    f"   {'FAIL' if fail else 'ok  '} {name}: patch of {area:.2f} mm2 over {a.max_dist} "
-                    f"(limit {MAX_AREA}), up to {dq.max():.3f}, "
-                    f"in {np.round(q.min(axis=0), 2).tolist()}..{np.round(q.max(axis=0), 2).tolist()}"
-                )
+            ear = at_ear(p, params)
+            area = (far & ~ear).sum() / DENSITY
+            fail = area > MAX_AREA or d.max() > CEILING
+            bad += fail
+            q = p[far & ~ear] if (far & ~ear).any() else p[far]
+            print(
+                f"   {'FAIL' if fail else 'ok  '} {name}: {area:.2f} mm2 over {a.max_dist} outside the ear pads "
+                f"(limit {MAX_AREA}), {(far & ear).sum() / DENSITY:.2f} mm2 at them; furthest {d.max():.3f} "
+                f"(ceiling {CEILING}); in {np.round(q.min(axis=0), 2).tolist()}..{np.round(q.max(axis=0), 2).tolist()}"
+            )
     print("files in", work)
     sys.exit(1 if bad else 0)
 
