@@ -61,6 +61,7 @@ def main(argv=None):
         "board_t": plan.board_t,
         "params": asdict(plan.params),
         "board_probed": geometry is not None,
+        "height_checked": False,  # parts are probed by footprint to the roof, not by height (#40)
     }
     written = []
     try:

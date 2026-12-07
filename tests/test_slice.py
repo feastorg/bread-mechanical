@@ -70,7 +70,9 @@ def test_cli_builds_the_parts(tmp_path):
     assert main(args) == 0
     assert sorted(p.name for p in out.iterdir()) == ["case.json", "lid.stl", "panel.stl", "tray.stl", "usb_plug.stl"]
     assert all((out / f"{n}.stl").stat().st_size > 10_000 for n in ("tray", "lid", "panel", "usb_plug"))
-    assert json.loads((out / "case.json").read_text())["case"] == ["lid", "panel", "tray", "usb_plug"]
+    report = json.loads((out / "case.json").read_text())
+    assert report["case"] == ["lid", "panel", "tray", "usb_plug"]
+    assert report["height_checked"] is False and report["board_probed"] is False
 
 
 def test_cli_refuses_with_exit_1(tmp_path):
