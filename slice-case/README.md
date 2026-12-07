@@ -55,9 +55,17 @@ The all-slices sweep runs `sweep_spec.py:p_<i>`, `a_<i>` and `n_<i>` for every
 file in `resolved/`. From `design/backplane/`, the backplane checks are the
 targets in `spec.py`, and `bash mutate.sh <scratch dir>` is its mutation sweep.
 
-Known failures: Slice_DCMT (a 1.85 board, below the envelope). In the sweep,
-Slice_IAQM's LED and the far corner of Slice_AOEM. Each is a board that differs
-from its format.
+Known failures, all in the sweep (bread-infra v1.6.0, boards' main on
+2026-12-06):
+
+- Slice_IAQM's LED and the far corner of Slice_AOEM: boards that differ from
+  their format.
+- Slice_ACAR_S2L's board probe: A2's courtyard bounding box reaches into the
+  +A corner tower. The probe draws each courtyard as its bounding box, while
+  the format check judges the courtyard's shape and finds nothing there.
+- Slice_THMX's board probe (0.003 mm3 at the -A far corner: its excepted
+  outline plus the probe's 0.2 clearance) and its panel size (the front-edge
+  notches shorten the corner legs, 29.2 tall against 29.6).
 
 ## Which boards get a case
 

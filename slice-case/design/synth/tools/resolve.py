@@ -26,7 +26,7 @@ TABLE = yaml.safe_load(open(os.path.join(DATA, 'case-formats.yaml')))
 
 # The board formats and the format check come from bread-infra, at a pinned tag, as slices pin its workflows: one
 # judge of where a board differs from its template. BREAD_INFRA points at a clone (default: beside the slices).
-BREAD_INFRA_REF = os.environ.get('BREAD_INFRA_REF') or 'v1.5.1'
+BREAD_INFRA_REF = os.environ.get('BREAD_INFRA_REF') or 'v1.6.0'
 BREAD_INFRA = os.environ.get('BREAD_INFRA') or os.path.join(REPOS, 'bread-infra')
 _INFRA_DIR = tempfile.mkdtemp(prefix='bread-infra-')
 for _rel in ('scripts/validate_board.py', 'spec/slice/formats.yaml'):
