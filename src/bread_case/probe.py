@@ -7,14 +7,18 @@ places it, by its own bus row, and stands for:
 
 - its slab: the outline (size, corner radius) grown 0.2, the board's thickness, less its holes;
 - the bus socket's body, which the case's bus window must clear;
-- each top-side part as a prism of its courtyard from the board up to the roof, each bottom-side part down to the
-  lid, both 0.02 short of the board so a part's own board contact is not a clash;
+- each courtyard loop as a prism on its own side (bread-infra loop_sides): a top-side loop from the board up to the
+  roof, a bottom-side one down to the lid, both 0.02 short of the board so a part's own board contact is not a
+  clash. A top-side part's back courtyard (a carrier, an edge-mount jack) is probed under the board;
+- each through-hole part's leads, the box of its through-hole pads (tht_box), LEAD_TAIL out of the far side. Leads
+  are assumed trimmed: one left longer than the gap to the lid floor (about 3.2) is not seen;
 - the Nano as its module and USB receptacle (its courtyard runs past the board edge where its USB is at the edge):
   the module 17.78 wide from 2.54 to 45.72 behind the USB face, to the roof; the receptacle 7.62 wide and 10.16
   deep, 4.1 to 16.6 above the board (a soldered Nano's receptacle bottom to a socketed one's top).
 
-A courtyard drawn as one closed outline keeps its shape; one drawn from loose lines or arcs is taken as their convex
-hull, which can only make it larger. A port of slice-case/design/synth/case.scad's board_probe.
+A courtyard drawn as one shape (rectangle, polygon, circle) keeps it; one drawn from loose lines or arcs, or one that
+crosses itself, is taken as its convex hull, which can only make it larger. A Nano on the back is not modelled, and
+refuses the case. A port of slice-case/design/synth/case.scad's board_probe.
 """
 
 import math
@@ -34,6 +38,7 @@ SKIN = 0.02  # mm prisms stop short of the board and the roof
 MIN_CLASH = 1e-3  # mm3 of overlap that counts as a clash
 SKIP = ("MountingHole",)  # footprints that are holes, not parts: the case's bosses go through them
 NANO = ("Arduino_Nano",)  # probed as module and receptacle
+LEAD_TAIL = 2.5  # mm a through-hole lead stands out of the far side, trimmed to the IPC class 2 limit (IPC-A-610)
 
 
 def _hull(points):
@@ -92,18 +97,28 @@ def _ring(loop):
     return [a for a, _ in edges]
 
 
+def _rect(box):
+    x0, y0, x1, y1 = box
+    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+
 def outlines(fp):
-    """A footprint's courtyard outlines in the board frame: closed loops as drawn, loose edges as their hull, or
-    its box when it has no courtyard."""
+    """A footprint's courtyard outlines in the board frame, (side, ring) each: closed loops as drawn, loose edges as
+    their hull, or its box on its own side when it has no courtyard. Each loop's side is the format check's
+    loop_sides; geometry without it is from a check older than this probe, and is refused."""
     if fp.get("loops"):
+        sides = fp.get("loop_sides")
+        if sides is None or len(sides) != len(fp["loops"]):
+            raise ValueError(f"{fp.get('ref')}: courtyard loops without their sides (bread-infra loop_sides)")
         out = []
-        for loop in fp["loops"]:
+        for loop, side in zip(fp["loops"], sides, strict=True):
+            if side not in ("F", "B"):
+                raise ValueError(f"{fp.get('ref')}: courtyard side {side!r}")
             ring = _ring(loop)
-            out.append(ring if ring else _hull([tuple(p) for e in loop for p in e]))
-        return [o for o in out if len(o) >= 3]
+            out.append((side, ring if ring else _hull([tuple(p) for e in loop for p in e])))
+        return [(sd, o) for sd, o in out if len(o) >= 3]
     if fp.get("box"):
-        x0, y0, x1, y1 = fp["box"]
-        return [[(x0, y0), (x1, y0), (x1, y1), (x0, y1)]]
+        return [(fp["side"], _rect(fp["box"]))]
     return []
 
 
@@ -113,7 +128,7 @@ def _prism(points, n0, n1):
 
 
 def board_parts(p: Params, geometry: dict):
-    """The probe solids, (label, solid) each, in the slot frame."""
+    """The probe solids, (label, solid) each, in the slot frame, and the reasons a part could not be probed."""
     c = case.Case(p)
     bus = geometry.get("bus")
     if not bus:
@@ -124,7 +139,10 @@ def board_parts(p: Params, geometry: dict):
         return (pin_row_E + x - bus["x"], y - bus["y"])
 
     top, bot = p.board_top_N, p.board_top_N - p.board_t
-    out = []
+    out, unprobed = [], []
+
+    def span(side):
+        return (top + SKIN, c.roof_in - SKIN) if side == "F" else (c.floor_in + c.lid_dz + SKIN, bot - SKIN)
 
     w, h = geometry["size"]
     r = geometry.get("corner_r") or 0.0
@@ -142,10 +160,20 @@ def board_parts(p: Params, geometry: dict):
     out.append(("bus socket body", case.box(sb["E"], sb["A"], (sb["N"][0] + SKIN, sb["N"][1]))))
 
     for fp in geometry.get("fps", []):
+        if "loop_sides" not in fp or "tht_box" not in fp:
+            raise ValueError(f"{fp.get('ref')}: no loop_sides or tht_box: geometry from a check older than this probe")
         lib = fp.get("lib", "")
-        if lib.startswith(SKIP) or fp["ref"] == geometry["bus"]["ref"]:
-            continue  # the bus socket is probed as its body above
+        if lib.startswith(SKIP):
+            continue
         label = f"{fp['ref']} ({lib})"
+        if fp.get("tht_box"):  # leads out of the far side, the bus socket's and the Nano's too
+            n0, n1 = (bot - LEAD_TAIL, bot - SKIN) if fp["side"] == "F" else (top + SKIN, top + LEAD_TAIL)
+            out.append((f"{label} lead box", _prism([slot(x, y) for x, y in _rect(fp["tht_box"])], n0, n1)))
+        if fp["ref"] == bus["ref"]:
+            continue  # the bus socket is probed as its body above
+        if lib.startswith(NANO) and fp["side"] != "F":
+            unprobed.append(f"{label} is on the back: the probe models a Nano on the top side only")
+            continue
         if lib.startswith(NANO):
             t = math.radians(fp["rot"])
             lx, ly = NANO_USB_LOCAL[0], -NANO_USB_LOCAL[1]
@@ -164,13 +192,15 @@ def board_parts(p: Params, geometry: dict):
                 (f"{label} USB receptacle", case.box((ue - 3.81, ue + 3.81), (ua, ua + 10.16), (top + 4.1, top + 16.6)))
             )
             continue
-        n0, n1 = (top + SKIN, c.roof_in - SKIN) if fp["side"] == "F" else (c.floor_in + c.lid_dz + SKIN, bot - SKIN)
-        for k, ring in enumerate(outlines(fp)):
+        for k, (side, ring) in enumerate(outlines(fp)):
             pts = [slot(x, y) for x, y in ring]
             if abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1], strict=True))) < 1e-6:
                 continue  # no area
-            out.append((label if k == 0 else f"{label} [{k}]", _prism(pts, n0, n1)))
-    return out
+            name = label if k == 0 else f"{label} [{k}]"
+            if side != fp["side"]:
+                name += " top courtyard" if side == "F" else " bottom courtyard"
+            out.append((name, _prism(pts, *span(side))))
+    return out, unprobed
 
 
 def _common(a, b):
@@ -195,8 +225,8 @@ def clashes(p: Params, parts: dict, geometry: dict) -> list[str]:
     case_parts = dict(parts)
     if "panel" in case_parts:  # closed, as fitted: the panel's stop gap (tests/contract/models.py)
         case_parts["panel"] = case.panel(p, out=0.02)
-    reasons = []
-    for label, solid in board_parts(p, geometry):
+    solids, reasons = board_parts(p, geometry)
+    for label, solid in solids:
         for name, part in case_parts.items():
             if name == "usb_plug":
                 continue  # off the case at rest; its fit against the board is checked by the contract

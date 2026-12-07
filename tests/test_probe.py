@@ -28,11 +28,16 @@ def rect(x0, y0, x1, y1):
     return [[a, b] for a, b in zip(pts, pts[1:] + pts[:1], strict=True)]
 
 
-def fp(ref, lib, x0, y0, x1, y1, side="F", x=None, y=None, rot=0.0):
+def fp(ref, lib, x0, y0, x1, y1, side="F", x=None, y=None, rot=0.0, tht_box=None, other=None):
+    """A footprint with one courtyard on its own side; other is a courtyard box on the far side."""
+    loops, sides = [rect(x0, y0, x1, y1)], [side]
+    if other:
+        loops.append(rect(*other))
+        sides.append("B" if side == "F" else "F")
     return {
         "ref": ref, "lib": lib, "x": x0 if x is None else x, "y": y0 if y is None else y, "rot": rot, "side": side,
-        "tht": False, "both_sides": False, "box": [x0, y0, x1, y1], "box_from": "courtyard",
-        "loops": [rect(x0, y0, x1, y1)],
+        "tht": tht_box is not None, "both_sides": tht_box is not None or other is not None,
+        "box": [x0, y0, x1, y1], "box_from": "courtyard", "loops": loops, "loop_sides": sides, "tht_box": tht_box,
     }  # fmt: skip
 
 
@@ -80,8 +85,8 @@ def test_a_bottom_part_under_a_boss_meets_the_lid(template_case):
 
 def test_a_loose_courtyard_is_taken_as_its_hull():
     loose = [[[0, 0], [4, 0]], [[0, 3], [0, 0]], [[4, 0], [4, 3]], [[4, 3], [0, 3]]]  # out of order
-    out = probe.outlines({"loops": [loose]})
-    assert sorted(out[0]) == [(0, 0), (0, 3), (4, 0), (4, 3)]
+    out = probe.outlines({"loops": [loose], "loop_sides": ["F"]})
+    assert out[0][0] == "F" and sorted(out[0][1]) == [(0, 0), (0, 3), (4, 0), (4, 3)]
 
 
 def test_a_courtyard_that_crosses_itself_is_still_probed(template_case):
@@ -96,6 +101,52 @@ def test_only_the_bus_socket_is_skipped(template_case):
     p, parts = template_case
     hits = probe.clashes(p.params, parts, board(fp("J8", "PinSocket_1x10_P2.54mm_Vertical", 62.0, 1.0, 69.0, 9.0)))
     assert any(h.startswith("J8 ") for h in hits)
+
+
+def test_a_top_part_s_bottom_courtyard_meets_the_lid(template_case):
+    p, parts = template_case
+    # the C9 courtyard of the test above, drawn as the far-side courtyard of a top-side part away from any feature
+    hits = probe.clashes(
+        p.params, parts, board(fp("J7", "SMA_Edge", 20.0, 70.0, 26.0, 76.0, other=(3.0, 93.0, 7.0, 97.0)))
+    )
+    assert any(h.startswith("J7 (SMA_Edge) [1] bottom courtyard meets the lid") for h in hits)
+    # on its own side only, as before, it passes: the case the probe used to miss
+    alone = board(fp("J7", "SMA_Edge", 20.0, 70.0, 26.0, 76.0))
+    assert probe.clashes(p.params, parts, alone) == []
+
+
+def test_through_hole_leads_meet_the_lid(template_case):
+    p, parts = template_case
+    hits = probe.clashes(
+        p.params, parts, board(fp("J6", "Header", 20.0, 70.0, 26.0, 76.0, tht_box=[3.0, 93.0, 7.0, 97.0]))
+    )
+    assert any(h.startswith("J6 (Header) lead box meets the lid") for h in hits)
+    assert probe.clashes(p.params, parts, board(fp("J6", "Header", 20.0, 70.0, 26.0, 76.0))) == []
+
+
+def test_a_nano_on_the_back_refuses_the_case(template_case):
+    p, parts = template_case
+    g = board()
+    g["fps"][1]["side"] = "B"
+    g["fps"][1]["loop_sides"] = ["B"]
+    assert any("A1 (Arduino_Nano_Headers) is on the back" in h for h in probe.clashes(p.params, parts, g))
+
+
+def test_geometry_without_loop_sides_is_bad_input():
+    g = copy.deepcopy(board())
+    for f in g["fps"]:
+        del f["loop_sides"]
+    with pytest.raises(BadInput):
+        build_slice(FORMATS, MANIFEST, [], g)
+
+
+def test_old_geometry_is_bad_input_even_where_no_part_has_loops():
+    g = copy.deepcopy(board())
+    g["fps"] = [f for f in g["fps"] if f["ref"] in ("J1", "H1")]  # only parts the probe skips or models itself
+    for f in g["fps"]:
+        del f["loop_sides"], f["tht_box"]
+    with pytest.raises(BadInput):
+        build_slice(FORMATS, MANIFEST, [], g)
 
 
 def test_build_slice_refuses_a_board_that_does_not_fit():
