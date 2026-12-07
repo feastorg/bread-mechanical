@@ -11,7 +11,7 @@ stays under 0.02 almost everywhere; a moved face shows its full offset over its 
 area further than --max-dist adds up to more than MAX_AREA, or when any point is further than CEILING.
 
 One place is left out of the area sum: the flange plan at E 7.0 beside each ear pad (EAR_BOX), where the outline runs
-nearly tangent to OpenSCAD's 24-gon R1.5 corner and a few points sit up to 0.097 off, up to 1.5 mm2 per part. The
+nearly tangent to OpenSCAD's 24-gon R1.5 corner and a few points sit up to 0.097 off, up to 2.25 mm2 per part. The
 CEILING still applies there, so a real change at the ear pads fails. A small face moved by 0.2 (a finger slot's end)
 is caught by both rules.
 Needs openscad on PATH. Kept until the OpenSCAD case is deleted (#32).
@@ -76,7 +76,7 @@ def far_points(src, dst):
 
 def at_ear(points, params):
     """Which points lie on the flange face beside an ear pad (EAR_BOX)."""
-    e0 = params.seat_E + 0.3  # case_E0
+    e0 = case.Case(params).case_E0
     near = np.abs(points[:, 0] - e0) <= EAR_BOX[0]
     beside = np.zeros(len(points), bool)
     for a in params.ret_A:
