@@ -156,7 +156,7 @@ def board_parts(p: Params, geometry: dict, heights: dict | None = None):
     def tall(label, ref, side):
         """The label, with the part's height where that height takes its probe past the case's own reach."""
         h = heights.get(ref)
-        reach = c.roof_in - SKIN - top if side == "F" else bot - SKIN - (c.floor_in + c.lid_dz + SKIN)
+        reach = c.roof_in - SKIN - top if side == "F" else bot - (c.floor_in + c.lid_dz + SKIN)  # as span() extends
         return f"{label}, {h:.1f} mm tall," if h and h > reach else label
 
     w, h = geometry["size"]
