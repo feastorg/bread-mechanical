@@ -345,8 +345,12 @@ def lid(p: Params):
     return Pos(0, 0, c.lid_dz) * l
 
 
-def panel(p: Params, out=0.0, with_bump=True):
-    """The blank panel: no legend, no notches. Pulled out `out` along +E."""
+def panel(p: Params, out=0.0, with_bump=True, notches=()):
+    """The panel, with no legend. Pulled out `out` along +E.
+
+    notches: (A0, A1, N_top) each, an opening through the face from below it up to N_top, or the full height with
+    N_top None; either stops 0.01 under the roof strip, so the pull ridge above is never cut. For a part that
+    passes the face."""
     c = Case(p)
     s0 = shell(c, CASE_N[0], CASE_N[1], C_LID, C_ROOF, c.pan_E0 - 1, c.fas_E1)
     mask = rect2(c.pA(-1) + 1, c.pN0, c.pA(1) - 1, c.pN1 + 0.7)
@@ -375,6 +379,9 @@ def panel(p: Params, out=0.0, with_bump=True):
         end = c.pan_E0 + FINGER_L - FINGER_SLOT / 2
         b -= box((c.pan_E0 - 1, end), (lo, hi), (c.pN0 - 1, c.pN1 + 1))
         b -= zcyl(end, (f0 + f1) / 2, c.pN0 - 1, c.pN1 + 1, FINGER_SLOT)
+    for a0, a1, n_top in notches:  # panel.scad's panel_notches
+        top = c.roof_in - 0.01 if n_top is None else min(n_top, c.roof_in - 0.01)
+        b -= box((c.case_E1 - 1, c.fas_E1 + BROW[0] + 1), (a0, a1), (CASE_N[0] - 1, top))
     return Pos(out, 0, 0) * b
 
 
@@ -423,9 +430,9 @@ def usb_plugs(p: Params):
     return out
 
 
-def build(p: Params):
-    """The case parts for p, in the slot frame."""
-    parts = {"tray": tray(p), "lid": lid(p), "panel": panel(p)}
+def build(p: Params, notches=()):
+    """The case parts for p, in the slot frame. notches: the panel's (panel())."""
+    parts = {"tray": tray(p), "lid": lid(p), "panel": panel(p, notches=notches)}
     plugs = usb_plugs(p)
     if plugs is not None:
         parts["usb_plug"] = plugs
