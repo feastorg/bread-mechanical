@@ -10,7 +10,7 @@ the case is built around, and the case's answer to each, is the case's knowledge
 import re
 from dataclasses import dataclass
 
-from . import case, probe
+from . import case, legend, probe
 from .params import CASE_FORMATS, IFACE, Params, template
 
 # Format-check findings the case is built around. An unexcepted one blocks the case: the board is to be fixed, or
@@ -176,7 +176,22 @@ def build_slice(
             raise BadInput(f"the board geometry is not in the shape the format check writes ({e!r})") from e
         if hits:
             raise NoCase(hits)
+    parts["panel"] = _engrave(p, manifest, geometry, parts["panel"], list(cut.values()))
     return p, parts
+
+
+def _engrave(p: Plan, manifest: dict, geometry: dict | None, panel, cut: list):
+    """The panel with the Slice's legend engraved (legend.plan), or as it was when there is none."""
+    c = case.Case(p.params)
+    try:
+        drawn, _ = legend.plan(c, manifest, geometry, cut)
+    except legend.LegendError as e:
+        raise NoCase(e.reasons) from e
+    except KeyError as e:
+        raise BadInput(f"the board geometry is not in the shape the format check writes ({e!r})") from e
+    except (TypeError, ValueError) as e:
+        raise BadInput(str(e)) from e
+    return panel if drawn is None else legend.engrave(c, panel, drawn)
 
 
 def notches(

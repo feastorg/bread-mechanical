@@ -16,7 +16,9 @@
   one STL per part and `case.json`, or exit 1 with the reasons the board gets no case, among them each of the board's
   own parts the case would hit, by footprint and by height. Heights come from the board's 3D models or from
   `slice.yaml` `hardware.heights`; `case.json` lists the parts with neither, and says `height_checked` only when
-  there are none
+  there are none. The panel carries the Slice's legend, `slice.yaml` `hardware.legend` (its name, and
+  headers and pin labels placed by the parts' pads), or its id's name alone, engraved; a legend that will not print
+  refuses the case, and an unasked-for name that does not fit is left off
 - `slice-case/` — Parametric, data-driven Slice case and Loaf_x004 backplane part, with checks and print guide
 - `sbc-case/` — Cases and a 2020 extrusion mount for the single-board computers that run a BREAD (Raspberry Pi
   4B, 3A+, Zero 2 W), built on SBC Case Builder, with checks and print guide. `GPL-3.0-or-later` only
