@@ -19,7 +19,15 @@ import yaml
 from build123d import export_stl
 
 from . import heights as hts
+from . import legend as lgd
+from .case import Case
 from .slice import BadInput, NoCase, build_slice, notches
+
+
+def _legend_report(plan, manifest, geometry, findings, heights, modelled):
+    """What the panel carries, as legend.plan decides it: None for a blank panel with no name."""
+    cut = list(notches(plan.params, findings, geometry, heights, modelled).values())
+    return lgd.plan(Case(plan.params), manifest, geometry, cut)[1]
 
 
 def main(argv=None):
@@ -85,6 +93,7 @@ def main(argv=None):
         "board_t": plan.board_t,
         "params": asdict(plan.params),
         "board_probed": geometry is not None,
+        "legend": _legend_report(plan, manifest, geometry, findings, heights, hts.covering(measured)),
         "notches": {
             ref: {"A": [round(a0, 3), round(a1, 3)], "N_top": "full" if n is None else round(n, 3)}
             for ref, (a0, a1, n) in notches(plan.params, findings, geometry, heights, hts.covering(measured)).items()

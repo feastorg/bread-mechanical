@@ -20,6 +20,10 @@ offered under that licence only. Parts built on GPL-3.0 libraries, such as SBC
 Case Builder, are `GPL-3.0-or-later` only, because their upstream does not grant
 CERN-OHL-S.
 
+The panel legend's font, `src/bread_case/fonts/DejaVuSansCondensed-Bold.ttf`,
+is DejaVu Sans Condensed Bold, under the Bitstream Vera licence with DejaVu's
+changes in the public domain. Its licence is beside it in `LICENSE-DejaVu.txt`.
+
 ## Files without a header
 
 Data, configuration and documentation files carry no header. They are covered
