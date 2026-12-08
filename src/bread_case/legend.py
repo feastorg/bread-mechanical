@@ -11,8 +11,8 @@ Drawn in the panel face's plane, A across and N up, seen from +E (it reads left 
 
 Every glyph is grown LG_GROW all round, so its thinnest stroke is printable, and cut DEPTH into the face. The 2D work
 (glyph outlines from the bundled font, the grow, the probes) is done with fontTools and Shapely: OCCT's 2D offset fails
-on some glyph outlines. Text is set at panel.scad's sizes, scaled so a capital stands CAP_PER_SIZE x size before the
-grow (panel.scad: cap height 3.24 with the grow at size 3); kerning is not applied.
+on some glyph outlines. Text is set as OpenSCAD sets it, an em of size / EM_PER_SIZE (an "H" at size 3 stands 3.037 in
+OpenSCAD 2026.10.15: 1493/2048 x 3 / 0.72); kerning is not applied.
 """
 
 from importlib.resources import files
@@ -24,12 +24,13 @@ from shapely import affinity
 from shapely.geometry import MultiPolygon
 from shapely.geometry import Polygon as SPolygon
 from shapely.geometry import box as sbox
+from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
 from .case import BROW, C_LID, C_ROOF, CASE_N, FAS_N0, R_FAR, Case
 
 FONT = str(files(__package__) / "fonts" / "DejaVuSansCondensed-Bold.ttf")  # panel.scad lg_font
-CAP_PER_SIZE = (3.24 - 2 * 0.2) / 3.0  # capital height over text size, before the grow
+EM_PER_SIZE = 0.72  # OpenSCAD's text(): the em is size / 0.72
 LG_SIZE = 3.0  # header and pin labels
 NAME_SIZE = 4.0  # the Slice's name
 LG_GROW = 0.2  # every glyph grown this much all round
@@ -65,7 +66,7 @@ def from_manifest(manifest: dict) -> dict | None:
     raw = hw.get("legend")
     if raw is None:
         name = _default_name(manifest)
-        return {"name": name, "groups": [], "declared": False} if name else None
+        return {"name": name, "groups": [], "declared": False, "name_declared": False} if name else None
     if not isinstance(raw, dict):
         raise TypeError("hardware.legend is not a mapping")
     name = raw.get("name", _default_name(manifest))
@@ -85,7 +86,7 @@ def from_manifest(manifest: dict) -> dict | None:
                 raise TypeError(f"{where}.labels[{j}] needs a ref and a text")
             if len(lab["text"]) > LABEL_MAX:
                 raise ValueError(f"{where}.labels[{j}]: {lab['text']!r} is longer than {LABEL_MAX} characters")
-    return {"name": name, "groups": groups, "declared": True}
+    return {"name": name, "groups": groups, "declared": True, "name_declared": "name" in raw}
 
 
 def layout(legend: dict, geometry: dict | None) -> dict:
@@ -97,24 +98,25 @@ def layout(legend: dict, geometry: dict | None) -> dict:
     if geometry is None:
         raise LegendError(["hardware.legend has groups: their places need the board geometry (--geometry)"])
     bus_y = geometry["bus"]["y"]
-    pads = {f["ref"]: {str(p[0]): p[2] - bus_y for p in f.get("pads") or []} for f in geometry["fps"]}
+    pads = {f["ref"]: [(str(p[0]), p[2] - bus_y) for p in f.get("pads") or []] for f in geometry["fps"]}
     reasons = []
     for g in legend["groups"]:
         span = []
-        for ref in g.get("refs", []):
+        for ref in g.get("refs", []):  # every pad, as resolve.py: pads may share a name (a shield, mounting tabs)
             if not pads.get(ref):
                 reasons.append(f"hardware.legend: {g['header']!r} names {ref}, which has no pads on the board")
-            span += pads.get(ref, {}).values()
+            span += [a for _, a in pads.get(ref, [])]
         for lab in g.get("labels") or []:
-            have = pads.get(lab["ref"], {})
-            want = [str(n) for n in lab["pads"]] if "pads" in lab else list(have)
-            missing = [n for n in want if n not in have]
-            if not have or missing:
+            have = pads.get(lab["ref"], [])
+            names = {n for n, _ in have}
+            want = [str(n) for n in lab["pads"]] if "pads" in lab else sorted(n for n in names if n.isdigit())
+            missing = [n for n in want if n not in names]
+            if not have or not want or missing:
                 reasons.append(
                     f"hardware.legend: label {lab['text']!r} names {lab['ref']} pads {missing or want}, not on the board"
                 )
                 continue
-            a = [have[n] for n in want]
+            a = [a for n, a in have if n in want]  # numbered pads unless named: resolve.py's by_ref
             out["labels"].append((sum(a) / len(a), lab["text"]))
             span += a
         if span:
@@ -166,20 +168,12 @@ class _Pen(BasePen):
 
 _FONT = TTFont(FONT)
 _GLYPHS, _CMAP, _HMTX = _FONT.getGlyphSet(), _FONT.getBestCmap(), _FONT["hmtx"]
-
-
-def _cap_units() -> float:
-    pen = _Pen(_GLYPHS)
-    _GLYPHS[_CMAP[ord("H")]].draw(pen)
-    return max(y for ring in pen.rings for _, y in ring)
-
-
-_CAP = _cap_units()
+_UPM = _FONT["head"].unitsPerEm
 
 
 def _text(t: str, size: float):
     """t set from x 0 on the baseline y 0, in mm, grown LG_GROW. Raises LegendError for a character the font lacks."""
-    scale = size * CAP_PER_SIZE / _CAP
+    scale = size / EM_PER_SIZE / _UPM
     parts, x = [], 0.0
     for ch in t:
         name = _CMAP.get(ord(ch))
@@ -267,16 +261,26 @@ def plan(c: Case, manifest: dict, geometry: dict | None, notches=()) -> tuple:
     if lg is None:
         return None, None
     lay = layout(lg, geometry)
-    try:
-        drawn = sketch(c, lay)
-        reasons = problems(c, drawn, notches) if drawn is not None else []
-    except LegendError as e:
-        reasons = e.reasons
+
+    def draw(lay):
+        try:
+            drawn = sketch(c, lay)
+            return drawn, (problems(c, drawn, notches) if drawn is not None else [])
+        except LegendError as e:
+            return None, e.reasons
+
+    drawn, reasons = draw(lay)
+    skipped = None
+    if reasons and not lg["name_declared"] and lay["name"]:  # a name the board did not ask for: try without it
+        skipped = {"skipped_name": lay["name"], "skipped": "; ".join(reasons)}
+        lay = {**lay, "name": ""}
+        drawn, reasons = draw(lay)
     if reasons and lg["declared"]:
         raise LegendError(reasons)
-    if reasons:  # a name the board did not ask for: a blank panel, not a refused case
-        return None, {"name": lay["name"], "skipped": "; ".join(reasons)}
+    if reasons or drawn is None:  # an undeclared name that does not fit, and nothing else: a blank panel
+        return None, skipped
     report = {
+        **(skipped or {}),
         "name": lay["name"],
         "headers": [{"A": [round(a0, 3), round(a1, 3)], "text": t} for a0, a1, t in lay["headers"]],
         "labels": [{"A": round(a, 3), "text": t} for a, t in lay["labels"]],
@@ -290,6 +294,7 @@ def _faces(g) -> list:
     for poly in polys:
         if poly.is_empty:
             continue
+        poly = orient(poly, 1.0)  # counter-clockwise: the face's normal, and so the cut, runs along +E
         outer = Wire.make_polygon([(x, y, 0) for x, y in poly.exterior.coords[:-1]])
         holes = [Wire.make_polygon([(x, y, 0) for x, y in r.coords[:-1]]) for r in poly.interiors]
         out.append(Face(outer, holes))
