@@ -14,6 +14,7 @@ as the board frame's do, from the body's minimum corner.
 from build123d import import_step
 
 SIZE_TOL = 0.2  # mm the body may differ from the geometry's board size
+COVER = 0.5  # the overlap (area over union) a model needs with its part's courtyard box to stand for the whole part
 
 
 def _leaves(shape):
@@ -43,7 +44,8 @@ def _overlap(a, b):
 
 
 def measure(step_path, geometry: dict) -> tuple[dict, list[str]]:
-    """{ref: (side, height mm off the board, model name)} for each footprint a model was matched to, and the models
+    """{ref: (side, height mm off the board, model name, overlap)} for each footprint a model was matched to, overlap
+    the match's area over union with the footprint's courtyard box (the tallest model's, where several), and the models
     matched to none, by name and board-frame position."""
     models = [(c.label or "", c.bounding_box()) for c in _leaves(import_step(str(step_path)))]
     if not models:
@@ -69,7 +71,7 @@ def measure(step_path, geometry: dict) -> tuple[dict, list[str]]:
             orphans.append(f"{name} at x {(box[0] + box[2]) / 2:.1f}, y {(box[1] + box[3]) / 2:.1f}")
             continue
         if fp["ref"] not in heights or h > heights[fp["ref"]][1]:
-            heights[fp["ref"]] = (side, round(h, 3), name)
+            heights[fp["ref"]] = (side, round(h, 3), name, round(score, 3))
     return heights, orphans
 
 
@@ -101,3 +103,9 @@ def bodies(geometry: dict) -> list[str]:
         and not f.get("lib", "").startswith("MountingHole")
         and f["ref"] != bus
     )
+
+
+def covering(measured: dict) -> frozenset:
+    """The parts whose matched model covers their courtyard (COVER), so its height is the part's own. A part whose
+    best match is only a neighbour's model reaching into its courtyard is left out."""
+    return frozenset(ref for ref, (_, _, _, overlap) in measured.items() if overlap >= COVER)

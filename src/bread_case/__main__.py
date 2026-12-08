@@ -57,14 +57,14 @@ def main(argv=None):
             measured, orphans = hts.measure(a.board_step, geometry)
         if geometry is not None:
             # the taller of the model and the declaration: a stale or short declaration never hides a model
-            heights = {ref: h for ref, (_, h, _) in measured.items()}
+            heights = {ref: h for ref, (_, h, _, _) in measured.items()}
             for ref, h in declared.items():
                 heights[ref] = max(h, heights.get(ref, 0.0))
     except (OSError, TypeError, ValueError) as e:
         print(f"bread_case: {e}", file=sys.stderr)
         return 2
     try:
-        plan, parts = build_slice(formats, manifest, findings, geometry, heights, frozenset(measured))
+        plan, parts = build_slice(formats, manifest, findings, geometry, heights, hts.covering(measured))
     except (BadInput, RuntimeError) as e:
         print(f"bread_case: {e}", file=sys.stderr)
         return 2
@@ -87,13 +87,13 @@ def main(argv=None):
         "board_probed": geometry is not None,
         "notches": {
             ref: {"A": [round(a0, 3), round(a1, 3)], "N_top": "full" if n is None else round(n, 3)}
-            for ref, (a0, a1, n) in notches(plan.params, findings, geometry, heights, frozenset(measured)).items()
+            for ref, (a0, a1, n) in notches(plan.params, findings, geometry, heights, hts.covering(measured)).items()
         },
     }
     if geometry is not None:
         unmeasured = [r for r in hts.bodies(geometry) if r not in (heights or {})]
         report["heights"] = {
-            "measured": {r: h for r, (_, h, _) in sorted(measured.items())},
+            "measured": {r: h for r, (_, h, _, _) in sorted(measured.items())},
             "declared": dict(sorted(declared.items())),
             "unmeasured": unmeasured,
             "unmatched_models": orphans,

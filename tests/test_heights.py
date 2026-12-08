@@ -38,8 +38,9 @@ def test_models_are_matched_to_footprints_and_measured(tmp_path):
         ("stray", 60.0, 80.0, 61.0, 81.0, 1.51, 2.0),  # over no footprint
     )
     measured, orphans = heights.measure(s, g)
-    assert measured["U1"] == ("F", pytest.approx(1.75, abs=1e-3), "SOIC-8")
-    assert measured["C9"] == ("B", pytest.approx(1.2, abs=1e-3), "C_1206")
+    assert measured["U1"][:3] == ("F", pytest.approx(1.75, abs=1e-3), "SOIC-8")
+    assert measured["C9"][:3] == ("B", pytest.approx(1.2, abs=1e-3), "C_1206")
+    assert heights.covering(measured) == {"U1", "C9"}  # each model fills most of its courtyard box
     assert orphans == ["stray at x 60.5, y 80.5"]
 
 
@@ -165,3 +166,11 @@ def test_a_part_with_pads_but_no_courtyard_needs_a_height():
     g = board(fp("HS1", "Heatsink_Pad", 40.0, 60.0, 44.0, 64.0))
     g["fps"][-1]["loops"], g["fps"][-1]["loop_sides"], g["fps"][-1]["box_from"] = None, None, "pads"
     assert "HS1" in heights.bodies(g)
+
+
+def test_a_neighbour_s_model_does_not_stand_for_a_part(tmp_path):
+    # J9's own model is missing; a short model beside it reaches into its courtyard and is its best match
+    g = board(fp("J9", "BNC", 60.0, 52.0, 92.0, 66.0))
+    measured, _ = heights.measure(step(tmp_path, ("R_0805", 60.5, 52.5, 63.0, 54.0, 1.51, 2.1)), g)
+    assert measured["J9"][1] == pytest.approx(0.59, abs=1e-3)  # matched, but
+    assert "J9" not in heights.covering(measured)  # not its own height: a notch for it stays full height
