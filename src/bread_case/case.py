@@ -348,8 +348,9 @@ def lid(p: Params):
 def panel(p: Params, out=0.0, with_bump=True, notches=()):
     """The panel, with no legend. Pulled out `out` along +E.
 
-    notches: (A0, A1, N_top) each, an opening through the face and the pull ridge from below the face up to N_top
-    (None: the full height, stopping 0.01 under the roof strip), for a part that passes the face."""
+    notches: (A0, A1, N_top) each, an opening through the face from below it up to N_top, or the full height with
+    N_top None; either stops 0.01 under the roof strip, so the pull ridge above is never cut. For a part that
+    passes the face."""
     c = Case(p)
     s0 = shell(c, CASE_N[0], CASE_N[1], C_LID, C_ROOF, c.pan_E0 - 1, c.fas_E1)
     mask = rect2(c.pA(-1) + 1, c.pN0, c.pA(1) - 1, c.pN1 + 0.7)

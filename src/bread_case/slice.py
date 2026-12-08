@@ -153,15 +153,21 @@ def plan(formats: dict, manifest: dict, findings: list[dict]) -> Plan:
 
 
 def build_slice(
-    formats: dict, manifest: dict, findings: list[dict], geometry: dict | None = None, heights: dict | None = None
+    formats: dict,
+    manifest: dict,
+    findings: list[dict],
+    geometry: dict | None = None,
+    heights: dict | None = None,
+    modelled=frozenset(),
 ) -> tuple[Plan, dict]:
     """The board's plan and its case parts, in the slot frame. Raises NoCase or BadInput.
 
     geometry: the board as the format check reads it (probe.py). Given, every part of the board is checked against
     the case, and one the case would hit refuses it. heights: {ref: mm} each part stands off the board, measured
-    or declared (heights.py); a part taller than the case refuses it."""
+    or declared (heights.py); a part taller than the case refuses it. modelled: the parts whose height a 3D model
+    gave, which alone may set a notch's top (notches())."""
     p = plan(formats, manifest, findings)
-    cut = notches(p.params, findings, geometry, heights)
+    cut = notches(p.params, findings, geometry, heights, modelled)
     parts = case.build(p.params, notches=list(cut.values()))
     if geometry is not None:
         try:
@@ -173,10 +179,14 @@ def build_slice(
     return p, parts
 
 
-def notches(params: Params, findings: list[dict], geometry: dict | None, heights: dict | None = None) -> dict:
+def notches(
+    params: Params, findings: list[dict], geometry: dict | None, heights: dict | None = None, modelled=frozenset()
+) -> dict:
     """{ref: (A0, A1, N_top)}: a panel notch for each part an excepted zones.front_edge finding names, over its
     courtyard's y extent and NOTCH_CLEAR to each side, from the wire slot up to NOTCH_CLEAR above the part's height,
-    or N_top None (the full height) where it has none. Raises NoCase for a part the panel cannot answer."""
+    capped just under the roof strip (case.panel), or N_top None (the full height). Only a part whose 3D model gave a
+    height (modelled) gets a top: a declaration alone could be short, and the notch's top is also where the probe
+    stops checking the part. Raises NoCase for a part the panel cannot answer."""
     refs = [
         f["item"].split(":", 1)[1]
         for f in findings
@@ -201,7 +211,7 @@ def notches(params: Params, findings: list[dict], geometry: dict | None, heights
                 f"zones.front_edge:{ref}: a bottom-side part past the front edge, which the panel cannot clear"
             )
         else:
-            h = (heights or {}).get(ref)
+            h = (heights or {}).get(ref) if ref in modelled else None
             n_top = None if h is None else params.board_top_N + h + NOTCH_CLEAR
             out[ref] = (f["box"][1] - bus_y - NOTCH_CLEAR, f["box"][3] - bus_y + NOTCH_CLEAR, n_top)
     if reasons:

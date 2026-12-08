@@ -64,7 +64,7 @@ def main(argv=None):
         print(f"bread_case: {e}", file=sys.stderr)
         return 2
     try:
-        plan, parts = build_slice(formats, manifest, findings, geometry, heights)
+        plan, parts = build_slice(formats, manifest, findings, geometry, heights, frozenset(measured))
     except (BadInput, RuntimeError) as e:
         print(f"bread_case: {e}", file=sys.stderr)
         return 2
@@ -87,7 +87,7 @@ def main(argv=None):
         "board_probed": geometry is not None,
         "notches": {
             ref: {"A": [round(a0, 3), round(a1, 3)], "N_top": "full" if n is None else round(n, 3)}
-            for ref, (a0, a1, n) in notches(plan.params, findings, geometry, heights).items()
+            for ref, (a0, a1, n) in notches(plan.params, findings, geometry, heights, frozenset(measured)).items()
         },
     }
     if geometry is not None:

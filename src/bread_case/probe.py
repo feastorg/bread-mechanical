@@ -132,8 +132,8 @@ def board_parts(p: Params, geometry: dict, heights: dict | None = None, notched=
 
     heights: {ref: mm} a part stands off the board on its own side (heights.py). A part taller than the case is
     probed to its height, past the roof or the lid floor, so it meets the case; a shorter one is probed to the roof
-    or the floor as without it. notched: the parts the panel is notched for; one with a height is probed to that
-    height exactly, inside its notch, and one without to the roof, inside its full-height notch."""
+    or the floor as without it. notched: the parts whose panel notch has a top (slice.notches); each is probed to its
+    height exactly, inside the notch. A part with a full-height notch is probed to the roof, as any other."""
     heights = heights or {}
     c = case.Case(p)
     bus = geometry.get("bus")
@@ -248,7 +248,8 @@ def clashes(p: Params, parts: dict, geometry: dict, heights: dict | None = None,
     case_parts = dict(parts)
     if "panel" in case_parts:  # closed, as fitted: the panel's stop gap (tests/contract/models.py)
         case_parts["panel"] = case.panel(p, out=0.02, notches=list(notches.values()))
-    solids, reasons = board_parts(p, geometry, heights, frozenset(notches))
+    capped = frozenset(ref for ref, (_, _, n_top) in notches.items() if n_top is not None)
+    solids, reasons = board_parts(p, geometry, heights, capped)
     for label, solid in solids:
         for name, part in case_parts.items():
             if name == "usb_plug":
