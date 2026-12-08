@@ -127,12 +127,13 @@ def _prism(points, n0, n1):
     return extrude(Plane.XY.offset(n0) * poly, n1 - n0, dir=(0, 0, 1))
 
 
-def board_parts(p: Params, geometry: dict, heights: dict | None = None):
+def board_parts(p: Params, geometry: dict, heights: dict | None = None, notched=frozenset()):
     """The probe solids, (label, solid) each, in the slot frame, and the reasons a part could not be probed.
 
     heights: {ref: mm} a part stands off the board on its own side (heights.py). A part taller than the case is
     probed to its height, past the roof or the lid floor, so it meets the case; a shorter one is probed to the roof
-    or the floor as without it."""
+    or the floor as without it. notched: the parts the panel is notched for; one with a height is probed to that
+    height exactly, inside its notch, and one without to the roof, inside its full-height notch."""
     heights = heights or {}
     c = case.Case(p)
     bus = geometry.get("bus")
@@ -146,9 +147,11 @@ def board_parts(p: Params, geometry: dict, heights: dict | None = None):
     top, bot = p.board_top_N, p.board_top_N - p.board_t
     out, unprobed = [], []
 
-    def span(side, h=None):
+    def span(side, h=None, exact=False):
         if side == "F":
             n1 = c.roof_in - SKIN
+            if exact and h is not None:
+                return top + SKIN, top + h
             return top + SKIN, n1 if h is None else max(n1, top + h)
         n0 = c.floor_in + c.lid_dz + SKIN
         return (n0 if h is None else min(n0, bot - h)), bot - SKIN
@@ -216,7 +219,8 @@ def board_parts(p: Params, geometry: dict, heights: dict | None = None):
                 name += " top courtyard" if side == "F" else " bottom courtyard"
                 out.append((name, _prism(pts, *span(side))))
             else:
-                out.append((tall(name, fp["ref"], side), _prism(pts, *span(side, heights.get(fp["ref"])))))
+                exact = fp["ref"] in notched
+                out.append((tall(name, fp["ref"], side), _prism(pts, *span(side, heights.get(fp["ref"]), exact))))
     return out, unprobed
 
 
@@ -237,12 +241,14 @@ def _common(a, b):
     return v, (lo.X(), lo.Y(), lo.Z(), hi.X(), hi.Y(), hi.Z())
 
 
-def clashes(p: Params, parts: dict, geometry: dict, heights: dict | None = None) -> list[str]:
-    """Every probe solid that meets a case part, as a reason line: what, which part, how much, where."""
+def clashes(p: Params, parts: dict, geometry: dict, heights: dict | None = None, notches=None) -> list[str]:
+    """Every probe solid that meets a case part, as a reason line: what, which part, how much, where.
+    notches: {ref: (A0, A1, N_top)}, the panel's notches and the parts they are for (slice.notches)."""
+    notches = notches or {}
     case_parts = dict(parts)
     if "panel" in case_parts:  # closed, as fitted: the panel's stop gap (tests/contract/models.py)
-        case_parts["panel"] = case.panel(p, out=0.02)
-    solids, reasons = board_parts(p, geometry, heights)
+        case_parts["panel"] = case.panel(p, out=0.02, notches=list(notches.values()))
+    solids, reasons = board_parts(p, geometry, heights, frozenset(notches))
     for label, solid in solids:
         for name, part in case_parts.items():
             if name == "usb_plug":

@@ -19,7 +19,7 @@ import yaml
 from build123d import export_stl
 
 from . import heights as hts
-from .slice import BadInput, NoCase, build_slice
+from .slice import BadInput, NoCase, build_slice, notches
 
 
 def main(argv=None):
@@ -85,6 +85,10 @@ def main(argv=None):
         "board_t": plan.board_t,
         "params": asdict(plan.params),
         "board_probed": geometry is not None,
+        "notches": {
+            ref: {"A": [round(a0, 3), round(a1, 3)], "N_top": "full" if n is None else round(n, 3)}
+            for ref, (a0, a1, n) in notches(plan.params, findings, geometry, heights).items()
+        },
     }
     if geometry is not None:
         unmeasured = [r for r in hts.bodies(geometry) if r not in (heights or {})]

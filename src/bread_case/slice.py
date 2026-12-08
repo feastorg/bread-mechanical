@@ -16,6 +16,7 @@ from .params import CASE_FORMATS, IFACE, Params, template
 # Format-check findings the case is built around. An unexcepted one blocks the case: the board is to be fixed, or
 # the deviation declared in slice.yaml hardware.exceptions. An excepted one needs a response below. Every other
 # finding (the core's back-side parts, holes.keepout, the advisory front_io) is the format check's, not the case's.
+# zones.front_edge: a part past W + 0.3, the back of the panel face (bread-infra front-panel.md).
 CASE_ITEMS = frozenset(
     {
         "outline",
@@ -27,6 +28,7 @@ CASE_ITEMS = frozenset(
         "zones.bus_window",
         "zones.boss_keepout",
         "zones.corner_towers",
+        "zones.front_edge",
     }
 )
 # The USB port and plug are placed from the core's MCU and checked there, so where the case has MCU access a moved
@@ -34,8 +36,9 @@ CASE_ITEMS = frozenset(
 # the plug has been checked only against a receptacle at the template position.
 # The status window is placed from the core's LED and does not follow a moved one yet (bread-mechanical#25).
 MCU_ITEM = "core.mcu"
-# Excepted findings the library answers. None yet: each response comes with its own test (bread-mechanical#22).
-RESPONSES: dict = {}
+# Excepted findings the library answers, each with its own test (bread-mechanical#22).
+RESPONSES: dict = {"zones.front_edge": "a panel notch over the part (notches())"}
+NOTCH_CLEAR = 0.5  # mm a notch clears its part on each side and above it (front-panel.md)
 # Formats whose case is checked (tests/contract, tools/parity.py).
 CHECKED_FORMATS = frozenset({"slice-S-v0", "slice-L-v0"})
 T_RANGE = IFACE["slice_side_datums"]["board_thickness_range"]
@@ -158,12 +161,49 @@ def build_slice(
     the case, and one the case would hit refuses it. heights: {ref: mm} each part stands off the board, measured
     or declared (heights.py); a part taller than the case refuses it."""
     p = plan(formats, manifest, findings)
-    parts = case.build(p.params)
+    cut = notches(p.params, findings, geometry, heights)
+    parts = case.build(p.params, notches=list(cut.values()))
     if geometry is not None:
         try:
-            hits = probe.clashes(p.params, parts, geometry, heights)
+            hits = probe.clashes(p.params, parts, geometry, heights, cut)
         except (KeyError, TypeError, ValueError) as e:
             raise BadInput(f"the board geometry is not in the shape the format check writes ({e!r})") from e
         if hits:
             raise NoCase(hits)
     return p, parts
+
+
+def notches(params: Params, findings: list[dict], geometry: dict | None, heights: dict | None = None) -> dict:
+    """{ref: (A0, A1, N_top)}: a panel notch for each part an excepted zones.front_edge finding names, over its
+    courtyard's y extent and NOTCH_CLEAR to each side, from the wire slot up to NOTCH_CLEAR above the part's height,
+    or N_top None (the full height) where it has none. Raises NoCase for a part the panel cannot answer."""
+    refs = [
+        f["item"].split(":", 1)[1]
+        for f in findings
+        if f["level"] == "excepted" and f["item"].startswith("zones.front_edge:")
+    ]
+    if not refs:
+        return {}
+    if geometry is None:
+        raise NoCase([f"zones.front_edge:{r}: its panel notch needs the board geometry (--geometry)" for r in refs])
+    try:
+        bus_y = geometry["bus"]["y"]
+        fps = {f["ref"]: f for f in geometry["fps"]}
+    except (KeyError, TypeError) as e:
+        raise BadInput(f"the board geometry is not in the shape the format check writes ({e!r})") from e
+    out, reasons = {}, []
+    for ref in refs:
+        f = fps.get(ref)
+        if f is None or not f.get("box"):
+            reasons.append(f"zones.front_edge:{ref}: the board geometry has no such part to notch the panel for")
+        elif f["side"] != "F":
+            reasons.append(
+                f"zones.front_edge:{ref}: a bottom-side part past the front edge, which the panel cannot clear"
+            )
+        else:
+            h = (heights or {}).get(ref)
+            n_top = None if h is None else params.board_top_N + h + NOTCH_CLEAR
+            out[ref] = (f["box"][1] - bus_y - NOTCH_CLEAR, f["box"][3] - bus_y + NOTCH_CLEAR, n_top)
+    if reasons:
+        raise NoCase(reasons)
+    return out
