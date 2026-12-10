@@ -80,6 +80,12 @@ def test_the_window_keeps_off_the_usb_port():
     x = e - p.params.board_E[0] + w / 2  # the LED over the port's +E edge
     with pytest.raises(NoCase, match="the USB port"):
         build_slice(FORMATS, MANIFEST_V1, EXCEPTED, board(led(x=x)))
+    # just past the port and its 1.0 of wall, the window is still behind the seated plug's cover (1.5 past the port)
+    near = e - p.params.board_E[0] + w / 2 + 3.5 / 2 + 1.2
+    with pytest.raises(NoCase, match="the USB port"):
+        build_slice(FORMATS, MANIFEST_V1, EXCEPTED, board(led(x=near)))
+    clear = e - p.params.board_E[0] + w / 2 + case.PLUG_MARGIN + 3.5 / 2 + 1.05
+    build_slice(FORMATS, MANIFEST_V1, EXCEPTED, board(led(x=clear)))
 
 
 def test_the_window_needs_the_geometry():

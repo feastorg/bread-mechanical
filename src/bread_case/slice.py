@@ -203,7 +203,8 @@ def _engrave(p: Plan, manifest: dict, geometry: dict | None, panel, cut: list):
 def status_led(params: Params, formats: dict, core_version: str, findings: list[dict], geometry: dict | None) -> Params:
     """params with the status window over the board's LED where the board excepts core.led; unchanged otherwise.
     The LED must be one the window can show (case-formats.yaml status_leds), turned and placed to face out of the -A
-    edge, and its window must keep STATUS_CLEAR of wall from the USB port, the flange and the panel opening. Raises
+    edge, and its window must keep STATUS_CLEAR of wall from the USB port and its plug's cover, the flange and the
+    panel opening (the bus-end boss is guarded by the board probe, which refuses an LED body there first). Raises
     NoCase with the reason where not."""
     if not any(f["level"] == "excepted" and f["item"].split(":")[0] == "core.led" for f in findings):
         return params
@@ -217,8 +218,8 @@ def status_led(params: Params, formats: dict, core_version: str, findings: list[
         raise BadInput(f"the board geometry is not in the shape the format check writes ({e!r})") from e
     if not fps:
         raise NoCase([f"core.led: no {' or '.join(refs)} on the board for the status window"])
-    led = fps[0]
     known = CASE_FORMATS.get("status_leds") or {}
+    led = next((f for f in fps if any(k in f.get("lib", "") for k in known)), fps[0])  # a listed LED first
     kind = next((k for k in known if k in led.get("lib", "")), None)
     if kind is None:
         raise NoCase(
@@ -244,7 +245,9 @@ def status_led(params: Params, formats: dict, core_version: str, findings: list[
     c = case.Case(moved)
     lo, hi = c.status_E - spec["w"] / 2 - STATUS_CLEAR, c.status_E + spec["w"] / 2 + STATUS_CLEAR
     blocks = [("the flange", -1e9, c.drv_E0), ("the panel opening", c.open_E0, 1e9)]
-    blocks += [("the USB port", e - w / 2, e + w / 2) for side, e, w, *_ in params.usb_ports if side == "-A"]
+    # the USB port and its seated plug, whose cover reaches PLUG_MARGIN past the port on the outer face
+    m = case.PLUG_MARGIN
+    blocks += [("the USB port", e - w / 2 - m, e + w / 2 + m) for side, e, w, *_ in params.usb_ports if side == "-A"]
     hit = [name for name, b0, b1 in blocks if lo < b1 and hi > b0]
     if hit:
         raise NoCase(
