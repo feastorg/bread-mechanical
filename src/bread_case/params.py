@@ -49,6 +49,17 @@ class Params:
     ear_t: float = IFACE["retention"]["case_ear"]["thickness_E"]
     ear_hole_d: float = IFACE["retention"]["case_ear"]["hole_d"]
     board_t: float = 1.6
+    status_w: float = 3.5  # status window width (case.scad STATUS_W) and height band above the board (STATUS_Z)
+    status_z: list = field(default_factory=lambda: [0.27, 2.47])
+
+
+def _status_window(footprint: str) -> dict:
+    """The status window for the core's LED, from case-formats.yaml status_leds where it is listed (core v1's
+    WS2812B-4020); case.scad's window otherwise (core v0's top-emitting WS2812-5050)."""
+    for kind, spec in (CASE_FORMATS.get("status_leds") or {}).items():
+        if kind in footprint:
+            return {"status_w": spec["w"], "status_z": list(spec["z"])}
+    return {}
 
 
 def template(
@@ -123,4 +134,5 @@ def template(
         usb_ports=usb_ports,
         status_x=led["at"][0],
         board_t=board_t,
+        **_status_window(led["footprint"]),
     )

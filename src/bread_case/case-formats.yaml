@@ -19,3 +19,10 @@ formats:
 #   resolve to one tray; spec.py checks the plug at the board's unrounded position.
 mcu_access:
   nano: {w: 13.35, z: [1.15, 19.55], r: 1.5, e_round: 0.1}
+
+# Side-emitting status LEDs the -A wall's status window can show, by footprint: the window's width w and height band z
+# above the board (case.scad STATUS_W, STATUS_Z), and where the footprint sits when its emitting face is at the -A edge:
+# its rotation rot and its origin's y above the board's -A edge (formats.yaml core_versions v1 led). A board that
+# excepts core.led gets the window over its LED if the LED is one of these, so placed (slice.status_led).
+status_leds:
+  WS2812B-4020: {w: 3.5, z: [0.27, 2.47], rot: 270, y: 1.45}
