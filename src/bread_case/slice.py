@@ -8,7 +8,7 @@ the case is built around, and the case's answer to each, is the case's knowledge
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from . import case, legend, probe
 from .params import CASE_FORMATS, IFACE, Params, template
@@ -29,15 +29,20 @@ CASE_ITEMS = frozenset(
         "zones.boss_keepout",
         "zones.corner_towers",
         "zones.front_edge",
+        "core.led",  # the status window is over the core's LED: one moved elsewhere would show nothing
     }
 )
 # The USB port and plug are placed from the core's MCU and checked there, so where the case has MCU access a moved
 # MCU is a case item too. That includes a Nano 2.54 nearer the -A wall: its port is where the template's is, but
 # the plug has been checked only against a receptacle at the template position.
-# The status window is placed from the core's LED and does not follow a moved one yet (bread-mechanical#25).
 MCU_ITEM = "core.mcu"
 # Excepted findings the library answers, each with its own test (bread-mechanical#22).
-RESPONSES: dict = {"zones.front_edge": "a panel notch over the part (notches())"}
+RESPONSES: dict = {
+    "zones.front_edge": "a panel notch over the part (notches())",
+    "core.led": "the status window over the board's LED (status_led())",
+}
+LED_TOL = 0.05  # mm and degrees: the LED's place and turn against the table's (formats.yaml core tolerance)
+STATUS_CLEAR = 1.0  # mm of wall the window keeps from the USB port, the flange and the panel opening
 NOTCH_CLEAR = 0.5  # mm a notch clears its part on each side and above it (front-panel.md)
 # Formats whose case is checked (tests/contract, tools/parity.py).
 CHECKED_FORMATS = frozenset({"slice-S-v0", "slice-L-v0"})
@@ -167,6 +172,7 @@ def build_slice(
     or declared (heights.py); a part taller than the case refuses it. modelled: the parts whose height a 3D model
     gave, which alone may set a notch's top (notches())."""
     p = plan(formats, manifest, findings)
+    p = replace(p, params=status_led(p.params, formats, p.core, findings, geometry))
     cut = notches(p.params, findings, geometry, heights, modelled)
     parts = case.build(p.params, notches=list(cut.values()))
     if geometry is not None:
@@ -192,6 +198,62 @@ def _engrave(p: Plan, manifest: dict, geometry: dict | None, panel, cut: list):
     except (TypeError, ValueError) as e:
         raise BadInput(str(e)) from e
     return panel if drawn is None else legend.engrave(c, panel, drawn)
+
+
+def status_led(params: Params, formats: dict, core_version: str, findings: list[dict], geometry: dict | None) -> Params:
+    """params with the status window over the board's LED where the board excepts core.led; unchanged otherwise.
+    The LED must be one the window can show (case-formats.yaml status_leds), turned and placed to face out of the -A
+    edge, and its window must keep STATUS_CLEAR of wall from the USB port and its plug's cover, the flange and the
+    panel opening (the bus-end boss is guarded by the board probe, which refuses an LED body there first). Raises
+    NoCase with the reason where not."""
+    if not any(f["level"] == "excepted" and f["item"].split(":")[0] == "core.led" for f in findings):
+        return params
+    if geometry is None:
+        raise NoCase(["core.led: the status window needs the board geometry (--geometry) to find the LED"])
+    core_led = formats["core_versions"][core_version]["led"]
+    refs = core_led["ref"] if isinstance(core_led["ref"], list) else [core_led["ref"]]
+    try:
+        fps = [f for f in geometry["fps"] if f["ref"] in refs]
+    except (KeyError, TypeError) as e:
+        raise BadInput(f"the board geometry is not in the shape the format check writes ({e!r})") from e
+    if not fps:
+        raise NoCase([f"core.led: no {' or '.join(refs)} on the board for the status window"])
+    known = CASE_FORMATS.get("status_leds") or {}
+    led = next((f for f in fps if any(k in f.get("lib", "") for k in known)), fps[0])  # a listed LED first
+    kind = next((k for k in known if k in led.get("lib", "")), None)
+    if kind is None:
+        raise NoCase(
+            [
+                f"core.led: {led['ref']} is {led.get('lib')}, not a side-emitting LED the status window is made for ({', '.join(known)})"
+            ]
+        )
+    spec = known[kind]
+    turn = (led["rot"] - spec["rot"] + 180) % 360 - 180
+    if led["side"] != "F" or abs(turn) > LED_TOL:
+        raise NoCase(
+            [
+                f"core.led: {led['ref']} ({kind}) is on side {led['side']} at {led['rot']:g} degrees; the window needs it on top at {spec['rot']} degrees, facing out of the -A edge"
+            ]
+        )
+    if abs(led["y"] - spec["y"]) > LED_TOL:
+        raise NoCase(
+            [
+                f"core.led: {led['ref']} ({kind}) is {led['y'] - spec['y']:+.2f} mm from the -A edge's place for it, where the -A wall's window cannot show it"
+            ]
+        )
+    moved = replace(params, status_x=led["x"], status_w=spec["w"], status_z=list(spec["z"]))
+    c = case.Case(moved)
+    lo, hi = c.status_E - spec["w"] / 2 - STATUS_CLEAR, c.status_E + spec["w"] / 2 + STATUS_CLEAR
+    blocks = [("the flange", -1e9, c.drv_E0), ("the panel opening", c.open_E0, 1e9)]
+    # the USB port and its seated plug, whose cover reaches PLUG_MARGIN past the port on the outer face
+    m = case.PLUG_MARGIN
+    blocks += [("the USB port", e - w / 2 - m, e + w / 2 + m) for side, e, w, *_ in params.usb_ports if side == "-A"]
+    hit = [name for name, b0, b1 in blocks if lo < b1 and hi > b0]
+    if hit:
+        raise NoCase(
+            [f"core.led: the status window over {led['ref']} (E {c.status_E:.1f}) would cut into {' and '.join(hit)}"]
+        )
+    return moved
 
 
 def notches(

@@ -76,8 +76,6 @@ OPEN_CLEAR = 0.3
 TOWER_GAP = 0.3
 FAS_T = 2.0
 PAN_GAP = 0.2
-STATUS_W = 3.5
-STATUS_Z = (0.27, 2.47)
 # panel
 FINGER_T, FINGER_L, FINGER_SLOT = 1.5, 10.0, 0.8
 BUMP = 0.7
@@ -123,7 +121,8 @@ class Case:
             max(h[1] for h in far) - BOSS_D / 2 - OPEN_CLEAR,
         )
         self.status_E = p.board_E[0] + p.status_x
-        self.status_N = (p.board_top_N + STATUS_Z[0], p.board_top_N + STATUS_Z[1])
+        self.status_N = (p.board_top_N + p.status_z[0], p.board_top_N + p.status_z[1])
+        self.status_w = p.status_w
         # panel tongue
         self.pN0, self.pN1 = self.roof_in, CASE_N[1]
         self.pNm = (self.pN0 + self.pN1) / 2
@@ -274,7 +273,9 @@ def usb_port(c: Case, port):
 
 def status_window(c: Case):
     return box(
-        (c.status_E - STATUS_W / 2, c.status_E + STATUS_W / 2), (c.case_A[0] - 1, c.case_A[0] + WALL + 1), c.status_N
+        (c.status_E - c.status_w / 2, c.status_E + c.status_w / 2),
+        (c.case_A[0] - 1, c.case_A[0] + WALL + 1),
+        c.status_N,
     )
 
 
