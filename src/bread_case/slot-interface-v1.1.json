@@ -236,6 +236,17 @@
      -21.43,
      -10.68
     ]
+   },
+   {
+    "what": "C1/C2 radial capacitor THT tails (R4)",
+    "u": [
+     5.15,
+     19.25
+    ],
+    "A": [
+     21.62,
+     23.22
+    ]
    }
   ],
   "loaf_bottom_keepouts": [
@@ -285,6 +296,111 @@
     ]
    },
    {
+    "what": "C1 radial capacitor, CP_Radial_D8.0mm horizontal (R4)",
+    "u": [
+     3.45,
+     11.95
+    ],
+    "A": [
+     8.92,
+     23.47
+    ],
+    "E": [
+     -9.9,
+     -1.6
+    ]
+   },
+   {
+    "what": "C2 radial capacitor, CP_Radial_D8.0mm horizontal (R4)",
+    "u": [
+     12.45,
+     20.95
+    ],
+    "A": [
+     8.92,
+     23.47
+    ],
+    "E": [
+     -9.9,
+     -1.6
+    ]
+   },
+   {
+    "what": "Q1, TO-252-2 (R4)",
+    "u": [
+     20.3,
+     27.3
+    ],
+    "A": [
+     -4.33,
+     6.77
+    ],
+    "E": [
+     -3.99,
+     -1.6
+    ]
+   },
+   {
+    "what": "F1, Littelfuse NANO2 fuse (R4)",
+    "u": [
+     21.97,
+     25.63
+    ],
+    "A": [
+     -12.42,
+     -5.05
+    ],
+    "E": [
+     -4.29,
+     -1.6
+    ]
+   },
+   {
+    "what": "D1, SMB (R4)",
+    "u": [
+     3.6,
+     10.9
+    ],
+    "A": [
+     -7.43,
+     -2.93
+    ],
+    "E": [
+     -4.22,
+     -1.6
+    ]
+   },
+   {
+    "what": "D2, SOD-123 (R4)",
+    "u": [
+     6.75,
+     11.45
+    ],
+    "A": [
+     -2.73,
+     -0.43
+    ],
+    "E": [
+     -2.95,
+     -1.6
+    ]
+   },
+   {
+    "what": "R1, 0805 (R4)",
+    "u": [
+     1.92,
+     5.28
+    ],
+    "A": [
+     -2.53,
+     -0.63
+    ],
+    "E": [
+     -2.2,
+     -1.6
+    ]
+   },
+   {
     "what": "M3 screw heads",
     "at": "the 8 d3.3 holes",
     "E": [
@@ -294,7 +410,7 @@
    }
   ],
   "print": "whole backplane part at E >= 0, printed on its E=0 face, no supports; underside inserts installed from that face",
-  "sources": "tools/loafkeepout.py and tools/thtpads.py on git show <rev>:hardware/BREAD_Loaf.kicad_pcb; heights from KiCad 3D models (jack 9.0, headers 2.54, tails 3.3)"
+  "sources": "tools/loafkeepout.py and tools/thtpads.py on git show <rev>:hardware/BREAD_Loaf.kicad_pcb; heights from KiCad 3D models (jack 9.0, headers 2.54, tails 3.3); R4 (Loaf_x004 4c9a598) adds C1/C2, Q1, F1, D1, D2 and R1: courtyards and tails from the same tools, heights from their 3D models"
  },
  "stand": {
   "status": "placeholder",
