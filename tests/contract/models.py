@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR CERN-OHL-S-2.0
 """Factories for the contract (spec.py): the case of a synthetic board that meets a format exactly, and the probes
-that compose its parts. Port of case.scad's part = "..." targets."""
+that compose its parts. Port of the OpenSCAD case's part = "..." targets (case.scad, removed in #32)."""
 
 from pathlib import Path
 

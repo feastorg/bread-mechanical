@@ -2,7 +2,7 @@
 """partspec contract for the case library: the S and L template cases (no exceptions, nano core v1), built by
 models.py from bread-infra's formats at the pinned tag in tests/data. World frame = slot frame: x = E, y = A, z = N.
 
-Ported from slice-case/design/synth/spec.py, the checks that need no board file. The board probes (the board's own
+Ported from the OpenSCAD case's spec.py (removed in #32), the checks that need no board file. The board probes (the board's own
 courtyards against the case) run in each Slice's build, which has its board (bread-infra#64). Targets: s_* for the
 S template, l_* for the L (TARGETS lists them all).
 
@@ -40,7 +40,7 @@ DRIVER_D, DRIVER_E0 = 7.0, 11.7  # retention.driver_access
 HEAD_DK, HEAD_K = 5.5, 3.0
 SPIGOT_BORE = 3.2
 INSERT_HOLE, INSERT_DEPTH = 4.0, 6.7
-# USB plug envelope (see slice-case/design/synth/spec.py for sources): 12.35 x 8.9, centre 6.1 (soldered Nano) to
+# USB plug envelope (sources: the OpenSCAD case's spec.py, in history before #32): 12.35 x 8.9, centre 6.1 (soldered Nano) to
 # 14.6 (8.5 female headers) above the board top. Catalogue values, not measured on a board.
 PLUG_W, PLUG_H = 12.35, 8.9
 PLUG_Z = (6.1 - PLUG_H / 2, 14.6 + PLUG_H / 2)

@@ -15,7 +15,7 @@ part = "backplane";
 // ---- interface v1.1 (-D) ---------------------------------------------------------------------
 pitch = 30.4;
 slots = 4;
-tower_top_E = 6.7;            // seat.seat_E. Names differ from case.scad: clash.scad -D reaches used files
+tower_top_E = 6.7;            // seat.seat_E
 tower_N = 11.5;                // retention.point_N
 towers = [-56.4, 56.4, 101.4];
 tower_d = 10.0;                // footprint_d_max
@@ -37,7 +37,7 @@ plate_t = 4.0;                 // under the case tongue (E_min 4.67)
 rail_t = 6.0;                  // backplane faces stay <= seat_E - 0.3 = 6.4 (interface seat.backplane_faces)
 boss_t = 6.4;
 boss_d = 8.0;
-insert_hole_d = 4.0;           // M3 x 5.7 heat-set; set from print/1-coupons insert ladder
+insert_hole_d = 4.0;           // M3 x 5.7 heat-set; set from the insert ladder coupon (history before #32)
 insert_depth = 6.5;            // tower pocket from the top (interface: >= 6.5)
 relief_d = 3.2;
 rib_w = 8.0;

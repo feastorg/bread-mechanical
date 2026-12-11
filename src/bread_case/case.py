@@ -10,7 +10,7 @@ PANEL = roof strip with V tongues that slide in the tower grooves, a spring-fing
 The tray references the board TOP face (the socket's datum). The lid clamps the board from below and floats with
 board thickness. 4 x M3x10 go in from the lid face, into heat-set inserts.
 
-A port of slice-case/design/synth/case.scad and panel.scad: the names and numbers are theirs.
+A port of the OpenSCAD case (case.scad and panel.scad, removed in #32): the names and numbers are theirs.
 """
 
 import math

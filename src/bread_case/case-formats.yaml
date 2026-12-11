@@ -1,6 +1,6 @@
 # What only the case owns, per board format. The board facts (outline, bus row, holes, zones, cores) are
 # bread-infra's spec/slice/formats.yaml, and where a board differs from its format is bread-infra's format check
-# plus the board's own slice.yaml hardware.exceptions; tools/resolve.py reads both at BREAD_INFRA_REF.
+# plus the board's own slice.yaml hardware.exceptions; bread_case reads the formats and the check's findings.
 # Keyed by slice.yaml hardware.mounting.pattern.
 formats:
   slice-S-v0:
@@ -9,7 +9,7 @@ formats:
     towers: [T1, T3]
 
 # MCU USB access: one plug-sized port in the wall the board's own MCU USB faces, centred on that USB
-# (tools/resolve.py reads the position from the .kicad_pcb). Keyed by slice.yaml hardware.mcu.form_factor;
+# (bread_case reads the position from the board geometry). Keyed by slice.yaml hardware.mcu.form_factor;
 # no key = no port. Replaces the 26.4 x 21.8 worst-case window (2026-10-11).
 #   w, z: plug envelope 12.35 x 8.9 (USB-C overmold width, mini-B shell height; spec.py PLUG_W / PLUG_H)
 #   + 0.5 per side (estimate). z = above the top copper, covering both plug centres: 6.1 with the Nano

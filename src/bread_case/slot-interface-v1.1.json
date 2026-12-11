@@ -320,5 +320,5 @@
   "retention.case_ear.N_range_max describes the pad land only; a case may buttress the ear further in N inside its own slot envelope at E >= seat_E + 0.3.",
   "slice_side_datums.board_thickness -> board_thickness_range [1.4, 1.8]: board_top_N is the datum (socket sits on it); the board's underside floats with thickness, and a case must absorb that inside the envelope."
  ],
- "named_exceptions_moved_to": "each slice's slice.yaml hardware.exceptions, judged by bread-infra's format check (tools/resolve.py)"
+ "named_exceptions_moved_to": "each slice's slice.yaml hardware.exceptions, judged by bread-infra's format check (bread_case.slice)"
 }

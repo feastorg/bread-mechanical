@@ -14,14 +14,15 @@ Loaf backplane mounts, and related hardware.
 
 | File | Description |
 |---|---|
-| `slice_case.scad` | Parametric enclosure for BREADS-compatible Slice modules |
-| `slice-case/` | Parametric, data-driven Slice case and Loaf_x004 backplane part, with checks and print guide |
-| `nano.scad` | Arduino Nano mechanical reference model |
+| `src/bread_case/` | The Slice case library: builds each Slice's case from its board format, core and `slice.yaml` |
+| `slice-case/` | The Loaf_x004 backplane part, the slot interface's tools, and the print guide |
+| `sbc-case/` | Cases and a 2020 extrusion mount for the single-board computers that run a BREAD |
 
 ## Usage
 
-Files are designed in [OpenSCAD](https://openscad.org/). Open any `.scad` file
-directly in OpenSCAD to render and export to STL for printing.
+Each Slice's case is built by its own CI and published with its docs, at
+`https://feastorg.github.io/<Slice>/case/`. The backplane part and the SBC cases
+are [OpenSCAD](https://openscad.org/) sources; see each folder's README to build them.
 
 ## License
 
