@@ -112,7 +112,7 @@ What is checked, per board:
   straight out to the rim at its own width: through openings through the whole wall, indents at their own
   depth. It samples each wall inside its material, never the air beside it; sampling the air removed the
   walls whole, which the bottom's header-wall check now catches. Downward-facing area off the bed is now 0.0 mm² on every lid and
-  bottom (`../slice-case/design/synth/tools/overhang.py <stl> +z`). partspec has no overhang check yet
+  bottom (`../tools/overhang.py <stl> +z`). partspec has no overhang check yet
   (heibench/partspec#455), so nothing in `spec.py` holds this.
 - **The GPIO window keeps a 0.5 mm ring around each lid standoff**, following the standoff's hex. On the
   header side the hex flat plus the ring ends at x = 7.0, where the pin field starts. A round keep-out of the

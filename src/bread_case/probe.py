@@ -18,7 +18,7 @@ places it, by its own bus row, and stands for:
 
 A courtyard drawn as one shape (rectangle, polygon, circle) keeps it; one drawn from loose lines or arcs, or one that
 crosses itself, is taken as its convex hull, which can only make it larger. A Nano on the back is not modelled, and
-refuses the case. A port of slice-case/design/synth/case.scad's board_probe.
+refuses the case. A port of the OpenSCAD case's board_probe (removed in #32).
 """
 
 import math

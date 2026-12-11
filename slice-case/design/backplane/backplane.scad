@@ -37,7 +37,7 @@ plate_t = 4.0;                 // under the case tongue (E_min 4.67)
 rail_t = 6.0;                  // backplane faces stay <= seat_E - 0.3 = 6.4 (interface seat.backplane_faces)
 boss_t = 6.4;
 boss_d = 8.0;
-insert_hole_d = 4.0;           // M3 x 5.7 heat-set; set from print/1-coupons insert ladder
+insert_hole_d = 4.0;           // M3 x 5.7 heat-set; set from the insert ladder coupon (history before #32)
 insert_depth = 6.5;            // tower pocket from the top (interface: >= 6.5)
 relief_d = 3.2;
 rib_w = 8.0;

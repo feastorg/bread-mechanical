@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR CERN-OHL-S-2.0
 """The panel legend: the Slice's name, and headers and pin labels over its front connectors, engraved into the panel
 face. The legend is the Slice's own (slice.yaml hardware.legend, bread-infra schema 2.4); its look, layout and checks
-are panel.scad's legend2d, legend_thin and legend_off_face, placed as tools/resolve.py places them.
+are panel.scad's legend2d, legend_thin and legend_off_face, placed as the OpenSCAD case's resolver did.
 
 Drawn in the panel face's plane, A across and N up, seen from +E (it reads left to right toward +A):
 
@@ -102,7 +102,7 @@ def layout(legend: dict, geometry: dict | None) -> dict:
     reasons = []
     for g in legend["groups"]:
         span = []
-        for ref in g.get("refs", []):  # every pad, as resolve.py: pads may share a name (a shield, mounting tabs)
+        for ref in g.get("refs", []):  # every pad, as the resolver: pads may share a name (a shield, mounting tabs)
             if not pads.get(ref):
                 reasons.append(f"hardware.legend: {g['header']!r} names {ref}, which has no pads on the board")
             span += [a for _, a in pads.get(ref, [])]
@@ -116,7 +116,7 @@ def layout(legend: dict, geometry: dict | None) -> dict:
                     f"hardware.legend: label {lab['text']!r} names {lab['ref']} pads {missing or want}, not on the board"
                 )
                 continue
-            a = [a for n, a in have if n in want]  # numbered pads unless named: resolve.py's by_ref
+            a = [a for n, a in have if n in want]  # numbered pads unless named, as the resolver
             out["labels"].append((sum(a) / len(a), lab["text"]))
             span += a
         if span:

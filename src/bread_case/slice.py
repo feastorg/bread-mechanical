@@ -48,7 +48,7 @@ NOTCH_CLEAR = 0.5  # mm a notch clears its part on each side and above it (front
 # plug inside the case crosses the front edge. It has no model, so its declared height (hardware.heights) is the
 # cable's top and may set its notch top on its own (bread-mechanical#27).
 CABLE_EXIT = "Cable_Exit"
-# Formats whose case is checked (tests/contract, tools/parity.py).
+# Formats whose case is checked (tests/contract).
 CHECKED_FORMATS = frozenset({"slice-S-v0", "slice-L-v0"})
 T_RANGE = IFACE["slice_side_datums"]["board_thickness_range"]
 
