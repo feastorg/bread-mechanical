@@ -1,6 +1,6 @@
 [project]
 name = "bread-case"
-version = "0.5.0"
+version = "0.6.0"
 description = "Slice case library: builds a BREAD Slice's case from its board format and core"
 license = "GPL-3.0-or-later OR CERN-OHL-S-2.0"
 requires-python = ">=3.12,<3.14"
