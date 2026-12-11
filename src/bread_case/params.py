@@ -28,7 +28,7 @@ NANO_USB_LOCAL = (7.62, 41.91)
 
 @dataclass
 class Params:
-    """case.scad's -D inputs, by the same names."""
+    """The OpenSCAD case's -D inputs (case.scad, removed in #32), by the same names."""
 
     board_E: list
     board_A: list

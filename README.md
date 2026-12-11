@@ -23,7 +23,7 @@ python -m bread_case build --formats <bread-infra formats.yaml> --slice-yaml sli
     --findings <format-check findings, JSON> --geometry <board geometry, JSON> --board-step <board STEP> --out <dir>
 ```
 
-It writes one STL per part, in print orientation, and `case.json`, and the pipeline publishes them at
+It writes one STL per part, in the slot frame (not print orientation: `slice-case/print/README.md` says how each part goes on the bed), and `case.json`, and the pipeline publishes them at
 `https://feastorg.github.io/<Slice>/case/`. Exit 1 means the board gets no case, and the reasons are printed;
 exit 2 means bad input.
 
@@ -31,7 +31,9 @@ What it reads from `slice.yaml`:
 
 - `hardware.mounting.pattern` (the format), `hardware.core`, `hardware.mcu.form_factor` and `hardware.pcb.thickness`:
   the template case;
-- `hardware.exceptions`: the board's declared deviations, which bread-infra's format check judges;
+- not `hardware.exceptions` itself: bread-infra's format check reads the board's declared deviations, and its
+  findings, excepted or not, are what the library judges;
+- `hardware.enclosure.modifiers`: refuses the case, since the library applies none;
 - `hardware.heights`: part heights where the board's 3D models give none;
 - `hardware.legend`: the name, headers and pin labels engraved on the panel, placed by the parts' pads. Without
   one, the panel carries the name from the Slice's id, if it fits.

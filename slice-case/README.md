@@ -57,8 +57,9 @@ environment's `bin/` on `PATH`). The case's own checks are the library's: `just 
   gap, bed chamfer, legend depth: constants in `../src/bread_case/case.py`, set
   from printed coupons (their sources are in history before bread-mechanical#32).
 - **Case design**: wall, roof and floor thickness, chamfers, front inset.
-- **Per board**: from the board's format, core and `slice.yaml`, measured from
-  its board file by the library.
+- **Per board**: from the board's format, core and `slice.yaml`, the format
+  check's findings and board geometry, and the board's STEP models; the library
+  reads no board file itself.
 
 ## Design decisions
 

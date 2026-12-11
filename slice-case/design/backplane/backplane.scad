@@ -15,7 +15,7 @@ part = "backplane";
 // ---- interface v1.1 (-D) ---------------------------------------------------------------------
 pitch = 30.4;
 slots = 4;
-tower_top_E = 6.7;            // seat.seat_E. Names differ from case.scad: clash.scad -D reaches used files
+tower_top_E = 6.7;            // seat.seat_E
 tower_N = 11.5;                // retention.point_N
 towers = [-56.4, 56.4, 101.4];
 tower_d = 10.0;                // footprint_d_max

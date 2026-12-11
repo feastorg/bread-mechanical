@@ -2,17 +2,29 @@
 
 PETG, 100 % infill (BREADS "solid infill"), no supports, on a 0.4 nozzle (0.20
 layers) or a 0.6 (0.30 layers). Every STL is in print orientation with its bed
-face at z = 0: load it without rotating. Slice by hand; nothing here is sliced.
-`bash build.sh` builds the backplane STLs below from source.
+face at z = 0 (load it without rotating), except a Slice's published case parts:
+see section 1. Slice by hand; nothing here is sliced. `bash build.sh` builds the
+backplane STLs below from source.
 
 ## 1. A Slice's case
 
 Each Slice's case is built by its own CI and published with its docs:
 `https://feastorg.github.io/<Slice>/case/` holds `tray.stl`, `lid.stl`,
 `panel.stl`, `usb_plug.stl` where the case has a USB port, and `case.json`, which
-says what the case was built from. The panel prints roof strip down; its legend
-is engraved in the fascia, which stands vertical. The panel slides into the tray
-and clicks; `usb_plug` pushes in from outside until both hooks click.
+says what the case was built from. These parts are in the slot frame, as the
+case sits in a Loaf with its roof up, not in print orientation. Turn them in the
+slicer:
+
+| Part | On the bed | In the slicer |
+|---|---|---|
+| `tray.stl` | roof down | flip it: rotate 180° about X |
+| `lid.stl` | outer face down | as loaded |
+| `panel.stl` | roof strip down; the engraved fascia stands vertical | flip it: rotate 180° about X |
+| `usb_plug.stl` | cover face down | rotate 90° about X, cover face to the bed |
+
+Each part's bed face carries its elephant's-foot chamfer, so the orientation
+matters. The panel slides into the tray and clicks; `usb_plug` pushes in from
+outside until both hooks click.
 
 ## Hardware
 
