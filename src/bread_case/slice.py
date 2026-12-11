@@ -44,6 +44,10 @@ RESPONSES: dict = {
 LED_TOL = 0.05  # mm and degrees: the LED's place and turn against the table's (formats.yaml core tolerance)
 STATUS_CLEAR = 1.0  # mm of wall the window keeps from the USB port, the flange and the panel opening
 NOTCH_CLEAR = 0.5  # mm a notch clears its part on each side and above it (front-panel.md)
+# A cable-exit marker (KMLib_Mechanical:Cable_Exit_W<width>mm): no pads, not placed, its courtyard where a cable from a
+# plug inside the case crosses the front edge. It has no model, so its declared height (hardware.heights) is the
+# cable's top and may set its notch top on its own (bread-mechanical#27).
+CABLE_EXIT = "Cable_Exit"
 # Formats whose case is checked (tests/contract, tools/parity.py).
 CHECKED_FORMATS = frozenset({"slice-S-v0", "slice-L-v0"})
 T_RANGE = IFACE["slice_side_datums"]["board_thickness_range"]
@@ -263,7 +267,8 @@ def notches(
     courtyard's y extent and NOTCH_CLEAR to each side, from the wire slot up to NOTCH_CLEAR above the part's height,
     capped just under the roof strip (case.panel), or N_top None (the full height). Only a part whose 3D model gave a
     height (modelled) gets a top: a declaration alone could be short, and the notch's top is also where the probe
-    stops checking the part. Raises NoCase for a part the panel cannot answer."""
+    stops checking the part. A cable-exit marker (CABLE_EXIT) is the exception: its declaration is the cable's top.
+    Raises NoCase for a part the panel cannot answer."""
     refs = [
         f["item"].split(":", 1)[1]
         for f in findings
@@ -288,7 +293,9 @@ def notches(
                 f"zones.front_edge:{ref}: a bottom-side part past the front edge, which the panel cannot clear"
             )
         else:
-            h = (heights or {}).get(ref) if ref in modelled else None
+            # a model's height, or a cable marker's declared one: a real part's declaration alone could be short
+            own = ref in modelled or f.get("lib", "").startswith(CABLE_EXIT)
+            h = (heights or {}).get(ref) if own else None
             n_top = None if h is None else params.board_top_N + h + NOTCH_CLEAR
             out[ref] = (f["box"][1] - bus_y - NOTCH_CLEAR, f["box"][3] - bus_y + NOTCH_CLEAR, n_top)
     if reasons:
