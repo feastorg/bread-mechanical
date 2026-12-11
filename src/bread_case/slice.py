@@ -294,7 +294,9 @@ def notches(
             )
         else:
             # a model's height, or a cable marker's declared one: a real part's declaration alone could be short
-            own = ref in modelled or f.get("lib", "").startswith(CABLE_EXIT)
+            # a marker by name, and by what it is: no pads, not placed (a real part named so would not pass)
+            marker = f.get("lib", "").startswith(CABLE_EXIT) and f.get("pads") == [] and f.get("placed") is False
+            own = ref in modelled or marker
             h = (heights or {}).get(ref) if own else None
             n_top = None if h is None else params.board_top_N + h + NOTCH_CLEAR
             out[ref] = (f["box"][1] - bus_y - NOTCH_CLEAR, f["box"][3] - bus_y + NOTCH_CLEAR, n_top)

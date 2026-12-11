@@ -85,7 +85,7 @@ def test_no_notch_leaves_the_panel_as_it_was(template):
 
 
 # a cable-exit marker, KMLib_Mechanical:Cable_Exit_W5.0mm: its courtyard where a 5 mm cable crosses the front edge
-CABLE = {**fp("J9", "Cable_Exit_W5.0mm", 66.0, 60.0, 72.0, 65.0), "placed": False}
+CABLE = {**fp("J9", "Cable_Exit_W5.0mm", 66.0, 60.0, 72.0, 65.0), "placed": False, "pads": []}
 
 
 def test_a_cable_marker_s_declared_height_sets_its_notch_top(template):
@@ -104,3 +104,9 @@ def test_a_cable_marker_builds_with_its_notch_and_a_real_part_still_needs_a_mode
     jack = {**CABLE, "lib": "BNC"}
     _, real = build_slice(FORMATS, MANIFEST, finding("excepted"), board(jack), {"J9": 8.16})
     assert real["panel"].volume == pytest.approx(full["panel"].volume)
+
+
+def test_a_part_named_like_a_marker_is_not_one(template):
+    p, _ = template
+    for impostor in ({**CABLE, "pads": [["1", 68.0, 62.5]]}, {**CABLE, "placed": True}):  # it has a pad, or is placed
+        assert notches(p.params, finding("excepted"), board(impostor), {"J9": 3.0})["J9"][2] is None  # full height
