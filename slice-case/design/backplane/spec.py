@@ -8,7 +8,7 @@ board and its bus socket included, exported as one STL. World: x = u, y = A, z =
 import json
 import os
 import re
-import tempfile
+import struct
 
 import yaml
 from build123d import Compound, Pos, RectangleRounded, extrude, export_stl
@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..', '..')
 FORMATS = yaml.safe_load(open(os.path.join(ROOT, 'tests', 'data', 'bread-infra-v1.6.0-formats.yaml')))
 STOP_GAP = 0.02  # the panel this short of its stop: a face contact would fuse the parts
-IFACE = json.load(open(os.path.join(HERE, '..', '..', '..', 'src', 'bread_case', 'slot-interface-v1.1.json')))
+IFACE = json.load(open(os.path.join(ROOT, 'src', 'bread_case', 'slot-interface-v1.1.json')))
 BACKEND = os.environ.get('CASE_BACKEND', 'Manifold') or None
 SEAT = IFACE['seat']['seat_E']
 AL = IFACE['alignment']
@@ -91,9 +91,26 @@ def _slice_stl(pattern, form_factor, board_t):
         board -= case.zcyl(e, a, n_bot - 1, p.board_top_N + 1, 5.0)
     sock = IFACE['slice_side_datums']['socket_body']
     parts = [case.tray(p), case.lid(p), case.panel(p, out=STOP_GAP), board, case.box(sock['E'], sock['A'], sock['N'])]
-    out = os.path.join(tempfile.mkdtemp(prefix='bp-slice-'), f'{pattern}-{form_factor}-t{board_t}.stl')
+    os.makedirs(os.path.join(HERE, 'out'), exist_ok=True)
+    out = os.path.join(HERE, 'out', f'slice-{pattern}-{form_factor}-t{board_t}.stl')
     assert export_stl(Compound(parts), out, tolerance=0.002, angular_tolerance=0.02), out
+    # OpenSCAD only warns on an import it cannot read, and an empty intersection then passes: refuse to hand it one
+    assert _facets(out) >= MIN_FACETS, f'{out}: {_facets(out)} facets, not a cased slice'
     return out
+
+
+MIN_FACETS = 10000  # a cased slice exports about 350k facets
+
+
+def _facets(path):
+    """Facets in an STL, binary or ASCII; 0 for a missing or short file."""
+    if not os.path.exists(path) or os.path.getsize(path) < 84:
+        return 0
+    b = open(path, 'rb').read()
+    if b[:5] == b'solid' and b'facet normal' in b[:1000]:
+        return b.count(b'facet normal')
+    n = struct.unpack_from('<I', b, 80)[0]
+    return n if os.path.getsize(path) == 84 + 50 * n else 0
 
 
 # The S and L templates: a board that meets its format exactly, at the slot interface's thinnest, nominal and thickest
