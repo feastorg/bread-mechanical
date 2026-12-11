@@ -37,6 +37,11 @@ test:
 contract:
     uv run partspec check $(uv run python -c "import sys; sys.path.insert(0, 'tests/contract'); import spec; print(' '.join('tests/contract/spec.py:' + n for n in spec.TARGETS))")
 
+# The backplane part's contract (slice-case/design/backplane/spec.py; needs openscad): the part, its probes, and the
+# library's S and L cases in every slot, which must not touch it
+backplane:
+    cd slice-case/design/backplane && uv run partspec check spec.py:backplane spec.py:stand_foot spec.py:probe_loaf spec.py:probe_above spec.py:clash_s spec.py:clash_s_t14 spec.py:clash_s_t18 spec.py:clash_l --out out
+
 # Compare the library's parts with the OpenSCAD case (needs openscad; local only, until #32)
 parity *args:
     uv run python -I tools/parity.py {{args}}

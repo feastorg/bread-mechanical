@@ -6,7 +6,7 @@
 set -u
 S="$1"; F=backplane.scad
 cp "$F" "$S/backplane.orig.scad"; H0=$(sha1sum "$F" | cut -c1-12)
-ALL="probe_loaf probe_above clash_rlht clash_nano clash_nano_t14 clash_nano_t18 clash_nucl_l"
+ALL="probe_loaf probe_above clash_s clash_s_t14 clash_s_t18 clash_l"
 run() {
     local name="$1" from="$2" to="$3" target="$4"
     python3 -I -c "
@@ -23,11 +23,11 @@ sys.exit(f'anchor x{n}') if n != 1 else open(p, 'w').write(s.replace(a, b))" "$F
     cp "$S/backplane.orig.scad" "$F"
     case " $failed " in *" $target "*) echo "KILLED   $name -> failing:$failed";; *) echo "SURVIVED $name -> failing:${failed:- none}";; esac
 }
-run "plate 5.0, into the case tongue" "plate_t = 4.0;" "plate_t = 5.0;" clash_rlht
-run "towers 7.2 tall" "tower_top_E = 6.7; " "tower_top_E = 7.2; " clash_rlht
-run "towers 2 off in A (T3)" "towers = [-56.4, 56.4, 101.4];" "towers = [-56.4, 56.4, 99.4];" clash_rlht
-run "fin 0.3 into the socket" "fin_N = [1.42, 5.42];" "fin_N = [1.12, 5.42];" clash_rlht
-run "guide 1 wider than the case window" "ret_A1 = 14.9;" "ret_A1 = 15.9;" clash_rlht
+run "plate 5.0, into the case tongue" "plate_t = 4.0;" "plate_t = 5.0;" clash_s
+run "towers 7.2 tall" "tower_top_E = 6.7; " "tower_top_E = 7.2; " clash_s
+run "towers 2 off in A (T3)" "towers = [-56.4, 56.4, 101.4];" "towers = [-56.4, 56.4, 99.4];" clash_s
+run "fin 0.3 into the socket" "fin_N = [1.42, 5.42];" "fin_N = [1.12, 5.42];" clash_s
+run "guide 1 wider than the case window" "ret_A1 = 14.9;" "ret_A1 = 15.9;" clash_s
 run "no tail cutouts" "tail_clear = 0.5;" "tail_clear = -3;" probe_loaf
 run "header window closed on -N" "hdr_N0 = -1.77;" "hdr_N0 = 1.0;" probe_loaf
 run "rails 7.0 tall" "rail_t = 6.0;" "rail_t = 7.0;" probe_above
