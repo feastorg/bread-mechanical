@@ -1,6 +1,6 @@
 # What only the case owns, per board format. The board facts (outline, bus row, holes, zones, cores) are
 # bread-infra's spec/slice/formats.yaml, and where a board differs from its format is bread-infra's format check
-# plus the board's own slice.yaml hardware.exceptions; bread_case reads both (python -m bread_case build).
+# plus the board's own slice.yaml hardware.exceptions; bread_case reads the formats and the check's findings.
 # Keyed by slice.yaml hardware.mounting.pattern.
 formats:
   slice-S-v0:
